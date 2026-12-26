@@ -1,0 +1,209 @@
+---
+name: design-patterns
+description: Úsala al diseñar o planificar una funcionalidad, al refactorizar o al revisar código - principios SOLID y patrones (Strategy, Observer, Factory, Command, composición, funciones puras, puertos y adaptadores) adaptados a TypeScript, React y Next, con criterios de cuándo aplicarlos y cuándo no
+---
+# Diseño: SOLID y patrones, con criterio
+
+Objetivo: código fácil de cambiar y de testear. Los patrones resuelven problemas concretos; **no todo código los necesita**. Antes de abstraer, la pregunta es: ¿qué cambio futuro probable abarata esto?
+
+Estilo del stack: TypeScript funcional. Funciones, objetos tipados y hooks antes que clases; `satisfies Record<...>` para mapas de implementaciones; dependencias por parámetro. Las clases solo si aportan (estado encapsulado con ciclo de vida).
+
+## SOLID en React y Next
+
+| Principio | Qué significa | Cómo se aplica aquí |
+|---|---|---|
+| **S**ingle Responsibility | Una sola razón para cambiar | Reglas en `domain/`, casos de uso en `application/`, estado y efectos en hooks, interfaz en componentes pequeños, datos en `infrastructure/`. Nada de «objetos dios» |
+| **O**pen/Closed | Abierto a extensión, cerrado a modificación | Strategy (mapa de implementaciones), composición de componentes (`children`, slots), eventos. Añadir un caso = añadir una entrada, no tocar un `switch` |
+| **L**iskov Substitution | Un subtipo sustituye al tipo base sin sorpresas | Todas las implementaciones de un contrato (estrategias, adaptadores, repositorios en memoria de los tests) cumplen el mismo tipo y las mismas reglas: no lanzan donde otras devuelven, no ignoran campos |
+| **I**nterface Segregation | Nadie depende de lo que no usa | Props e interfaces pequeñas: pasar `price` y no el `Product` entero si solo usa el precio; puertos separados (`CartReader`, `CartWriter`) si hay consumidores distintos |
+| **D**ependency Inversion | Depender de abstracciones | El caso de uso recibe un puerto (`CartRepository`); Supabase es un adaptador. En tests se pasa una implementación en memoria, sin `vi.mock` |
+
+## Puertos y adaptadores en los módulos
+
+La estructura de capas está en `AGENTS.md`. Ejemplo mínimo:
+
+```ts
+// domain/lineas.ts: regla pura
+const MAX_LINEAS = 50;
+export const admiteLinea = (lineas: readonly Linea[]) => lineas.length < MAX_LINEAS;
+
+// application/ports/repositorio-pedidos.ts: lo que el caso de uso necesita
+export interface RepositorioPedidos {
+  lineasDe(pedidoId: string): Promise<Linea[]>;
+  guardarLinea(pedidoId: string, linea: Linea): Promise<void>;
+}
+
+// application/anadir-linea.ts: orquesta, sin saber de Supabase
+export const crearAnadirLinea = (repo: RepositorioPedidos) => async (pedidoId: string, linea: Linea) => {
+  if (!admiteLinea(await repo.lineasDe(pedidoId))) throw new BusinessError("max_lineas", "El pedido está completo");
+  await repo.guardarLinea(pedidoId, linea);
+};
+
+// composition.ts: el único sitio de la web que conoce el adaptador real, con la sesión de cada petición
+export async function anadirLinea(pedidoId: string, linea: Linea) {
+  const repo = crearRepositorioSupabase(await createClient());
+  return crearAnadirLinea(repo)(pedidoId, linea);
+}
+```
+
+En los tests, el caso de uso recibe `crearRepositorioMemoria()`. Las comprobaciones que dos usuarios a la vez podrían saltarse se garantizan **también** en la base de datos (restricción o función).
+
+Una feature sin reglas de negocio no lleva capas ni puertos «por si acaso».
+
+## Patrones
+
+### Strategy: adiós al `switch` que crece (Open/Closed)
+
+```ts
+// ❌ cada método nuevo obliga a tocar (y arriesgar) esta función y las que repiten el switch
+switch (method) { case "standard": /* … */ case "express": /* … */ }
+```
+```ts
+// ✅ src/features/checkout/domain/shipping.ts
+export interface Order { weightKg: number; subtotal: number }
+export interface ShippingStrategy { calculateCost(order: Order): number; description: string }
+
+const STANDARD = { perKg: 0.5, base: 5 } as const;
+const EXPRESS = { perKg: 1, base: 15 } as const;
+
+export const SHIPPING_STRATEGIES = {
+  standard: { description: "Envío estándar", calculateCost: (o) => o.weightKg * STANDARD.perKg + STANDARD.base },
+  express: { description: "Envío exprés", calculateCost: (o) => o.weightKg * EXPRESS.perKg + EXPRESS.base },
+} satisfies Record<string, ShippingStrategy>;
+
+export type ShippingMethod = keyof typeof SHIPPING_STRATEGIES;
+export const calculateShipping = (order: Order, method: ShippingMethod) =>
+  SHIPPING_STRATEGIES[method].calculateCost(order);
+```
+Añadir «overnight» = una entrada nueva; TypeScript obliga a cumplir el contrato y `ShippingMethod` se actualiza solo. Cada estrategia se testea por separado.
+
+### Observer: eventos para desacoplar efectos secundarios
+
+```ts
+// ❌ el carrito conoce analytics, inventario y notificaciones: si uno falla, falla todo
+```
+```ts
+// ✅ src/shared/utils/eventBus.ts (o por feature si solo la usa una)
+export type CartEvent =
+  | { type: "item_added"; productId: string; quantity: number }
+  | { type: "item_removed"; productId: string };
+type Listener = (event: CartEvent) => void | Promise<void>;
+
+export function createEventBus() {
+  const listeners = new Set<Listener>();
+  return {
+    subscribe(listener: Listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener); // darse de baja
+    },
+    async emit(event: CartEvent) {
+      // allSettled: si analytics falla, el resto y el carrito siguen
+      const results = await Promise.allSettled([...listeners].map(async (l) => l(event)));
+      for (const r of results) if (r.status === "rejected") console.error("Suscriptor falló", r.reason);
+    },
+  };
+}
+```
+En React, los suscriptores de cliente se registran en un `useEffect` que devuelve la función de baja. En el servidor, si el efecto debe sobrevivir a un fallo o a un reinicio (emails, inventario), no basta un bus en memoria: usar una cola o un trigger/Edge Function de Supabase.
+
+### Factory: creación compleja en un solo sitio
+
+```ts
+export interface PaymentResult { ok: boolean; id?: string }
+export interface PaymentProcessor { processPayment(amountCents: number): Promise<PaymentResult> }
+export interface PaymentConfig { apiKey: string; testMode: boolean }
+type ProcessorFactory = (config: PaymentConfig) => PaymentProcessor;
+
+function assertConfig(config: PaymentConfig): void {
+  if (!config.apiKey) throw new Error("Falta la API key del procesador de pagos");
+}
+
+const FACTORIES = {
+  stripe: (config) => createStripeProcessor(config),
+  paypal: (config) => createPaypalProcessor(config),
+} satisfies Record<string, ProcessorFactory>;
+
+export type PaymentProvider = keyof typeof FACTORIES;
+export function createPaymentProcessor(provider: PaymentProvider, config: PaymentConfig): PaymentProcessor {
+  assertConfig(config); // validación y configuración comunes, una sola vez
+  return FACTORIES[provider](config);
+}
+```
+
+### Command: deshacer, rehacer y auditar (inmutable)
+
+```ts
+export interface CartItem { productId: string; quantity: number }
+export interface Cart { items: readonly CartItem[] }
+export interface CartCommand { execute(cart: Cart): Cart; undo(cart: Cart): Cart }
+
+export const addItem = (item: CartItem): CartCommand => ({
+  execute: (cart) => ({ items: [...cart.items, item] }),
+  undo: (cart) => ({ items: cart.items.filter((i) => i !== item) }),
+});
+
+export interface CartHistory { cart: Cart; done: readonly CartCommand[] }
+export const run = (h: CartHistory, c: CartCommand): CartHistory => ({ cart: c.execute(h.cart), done: [...h.done, c] });
+export function undo(h: CartHistory): CartHistory {
+  const last = h.done.at(-1);
+  return last ? { cart: last.undo(h.cart), done: h.done.slice(0, -1) } : h;
+}
+```
+Encaja con `useReducer` (el reducer ejecuta comandos) y con un log de auditoría (guardar el comando serializado). Sin necesidad de undo/historial, una acción normal basta.
+
+### Funciones puras: la meta por defecto
+
+Mismo input, mismo output, sin efectos (ver «Funciones puras e inmutabilidad» en la skill `testing`). Lo impuro (Supabase, `localStorage`, `fetch`, `Date.now()`, `console`) se queda en el borde: Server Actions, hooks y adaptadores, que llaman a la función pura y aplican su resultado.
+```ts
+// ❌ calcula y además muta un array externo
+// ✅ devuelve todo lo calculado; quien llama decide qué hacer con ello
+export function calculateTotal(items: CartItem[]): { subtotal: number; discounts: Discount[]; total: number }
+```
+
+### Composición sobre herencia
+
+Nada de jerarquías (`CreditCard → SecureCreditCard → PremiumSecureCreditCard`). Se ensamblan piezas:
+```ts
+export interface PaymentData { amountCents: number; cardLast4: string }
+export type PaymentValidator = (data: PaymentData) => string | null; // null = válido
+export const positiveAmount: PaymentValidator = (d) => (d.amountCents > 0 ? null : "Importe no válido");
+
+// El servicio recibe sus dependencias (inversión de dependencias) y se testea pasándole fakes
+export function createPaymentService(deps: { processor: PaymentProcessor; validators: PaymentValidator[] }) {
+  return {
+    async pay(data: PaymentData) {
+      const errors = deps.validators.map((v) => v(data)).filter((e): e is string => e !== null);
+      if (errors.length > 0) return { ok: false as const, errors };
+      return deps.processor.processPayment(data.amountCents);
+    },
+  };
+}
+```
+En React es lo mismo: componentes que reciben `children` o slots y hooks que combinan otros hooks, en vez de componentes que lo hacen todo.
+
+
+## Cuándo aplicar un patrón
+
+| Señal en el código | Patrón |
+|---|---|
+| El mismo `switch`/`if` por tipo en 2+ sitios, o casos que crecen | Strategy |
+| Un módulo llama a analytics, inventario, notificaciones… tras su acción | Observer (eventos) |
+| Creación con validación y configuración repetida por proveedor | Factory |
+| Hace falta deshacer/rehacer o un historial auditable | Command |
+| Jerarquía de herencia de más de un nivel, o variantes que se combinan | Composición |
+| Lógica que muta estado externo o depende de fechas, red o almacenamiento | Función pura + efectos en el borde |
+| Reglas de negocio mezcladas con Supabase | Puerto + adaptador |
+
+**No aplicarlo** si: hay un único caso o dos ramas simples (un `if/else` o un ternario están bien); la implementación es simple y no es probable que cambie; la abstracción cuesta más de entender que el código que sustituye. Regla práctica: la segunda vez se tolera, **la tercera se abstrae** (salvo un `switch` de negocio que ya se sabe que crecerá).
+
+```ts
+// ❌ sobreingeniería: no hace falta Strategy
+const discount = isPremium ? PREMIUM_DISCOUNT : STANDARD_DISCOUNT;
+```
+
+## En el flujo SDD/TDD
+
+- **Plan** (`plan.md`, «Enfoque»): si introduce un patrón, nombrarlo, la señal que lo justifica y la alternativa más simple descartada. Si no hace falta ninguno, decirlo.
+- **Refactor** de TDD: aplicar un patrón solo cuando los tests en verde muestran la señal (p. ej. al triangular aparece el tercer caso del `switch`).
+- **Revisión**: el reviewer marca tanto las violaciones de SOLID en el código nuevo (objetos dios, intimidad inapropiada entre módulos, efectos ocultos) como la sobreingeniería (patrón sin señal que lo justifique).
+- **Comprensibilidad**: el código lo tiene que entender el equipo. Si un patrón necesita un comentario largo para explicarse, probablemente sobra.

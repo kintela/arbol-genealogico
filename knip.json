@@ -1,0 +1,15 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "src/lib/supabase/*.ts",
+    "vitest.integration.config.mts",
+    "test/integration/**/*.test.ts"
+  ],
+  "ignore": [
+    ".claude/**"
+  ],
+  "ignoreBinaries": [
+    "supabase",
+    "sentry"
+  ]
+}

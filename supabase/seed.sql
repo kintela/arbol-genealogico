@@ -1,0 +1,3 @@
+-- Datos de prueba para Supabase LOCAL: se cargan en cada `supabase db reset` (y antes de cada npm run test:e2e).
+-- Nunca se aplican al proyecto remoto. Ejemplo:
+-- insert into public.products (id, name, price) values ('laptop', 'Gaming Laptop', 899.99);

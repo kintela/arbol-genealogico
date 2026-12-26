@@ -1,0 +1,9 @@
+{
+  "path": ["src"],
+  "minLines": 6,
+  "minTokens": 50,
+  "threshold": 1,
+  "reporters": ["console"],
+  "ignore": ["**/*.d.ts", "**/database.types.ts"],
+  "gitignore": true
+}

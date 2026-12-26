@@ -1,0 +1,15 @@
+#!/usr/bin/env sh
+# Pre-commit (rápido): solo lo que vas a commitear. Si tarda, la gente lo salta: no añadir aquí nada lento.
+# Saltarlo (--no-verify / HUSKY=0) solo en emergencias y con autorización (AGENTS.md).
+echo "🔍 Quality gates (pre-commit)..."
+
+echo "📦 docs/dependencies.md al día con package.json..."
+npm run deps:check --silent || { echo "❌ Actualiza docs/dependencies.md en este mismo commit (ver «Cómo mantener este documento»)."; exit 1; }
+
+echo "📝 Lint + tests relacionados de los ficheros en stage..."
+npx lint-staged || { echo "❌ Lint o tests de los ficheros cambiados fallan. Corrige antes de hacer commit."; exit 1; }
+
+echo "🔧 Tipos (tsc)..."
+npm run typecheck --silent || { echo "❌ Errores de TypeScript. Corrige antes de hacer commit."; exit 1; }
+
+echo "✅ Pre-commit OK"

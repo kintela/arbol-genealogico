@@ -1,0 +1,22 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(snyk test:*)",
+      "Bash(snyk code test:*)",
+      "Bash(snyk monitor:*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/restringir.js\" principal"
+          }
+        ]
+      }
+    ]
+  }
+}

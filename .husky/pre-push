@@ -1,0 +1,34 @@
+#!/usr/bin/env sh
+# Pre-push (lento): calidad completa, cobertura, build y E2E en Chromium (con Supabase, contra Supabase local en Docker).
+# La batería completa de E2E (4 navegadores + visual) y el mutation testing van en el CI.
+# Saltarlo (--no-verify / HUSKY=0) solo en emergencias y con autorización (AGENTS.md).
+echo "🚀 Quality gates (pre-push)..."
+
+# Si este mismo código (mismo árbol, sin cambios sin commitear) ya pasó, no se repite:
+# el flujo rama -> dev -> main hace varios push seguidos del mismo contenido.
+CACHE="$(git rev-parse --git-path husky-pre-push-ok)"
+TREE="$(git rev-parse 'HEAD^{tree}')"
+LIMPIO=0; [ -z "$(git status --porcelain --untracked-files=no)" ] && LIMPIO=1
+if [ "$LIMPIO" = 1 ] && [ -f "$CACHE" ] && [ "$(cat "$CACHE")" = "$TREE" ]; then
+  echo "✅ Este código ya pasó el pre-push: no se repite."; exit 0
+fi
+
+echo "🧹 Calidad (lint + SonarJS + knip + jscpd)..."
+npm run quality --silent || { echo "❌ Calidad: corrige los code smells, el código muerto o el duplicado."; exit 1; }
+
+echo "📊 Tests + cobertura..."
+npm run test:coverage --silent || { echo "❌ Tests en rojo o cobertura por debajo del umbral. Mejora los tests."; exit 1; }
+
+echo "🏗️  Build..."
+npm run build --silent || { echo "❌ El build falla. Corrige antes de hacer push."; exit 1; }
+
+echo "🎭 E2E (Chromium)..."
+# Con Supabase (carpeta supabase/), los E2E usan Supabase local en Docker
+if [ -d supabase ]; then
+  docker info >/dev/null 2>&1 || { echo "❌ Docker no está arrancado: abre Docker Desktop (u OrbStack) y repite el push."; exit 1; }
+fi
+npm run test:integration --silent || { echo "❌ Tests de integración en rojo (Supabase local)."; exit 1; }
+npm run test:e2e --silent -- --project=chromium || { echo "❌ E2E en rojo: los flujos críticos deben funcionar (informe: npm run test:e2e:report)."; exit 1; }
+
+[ "$LIMPIO" = 1 ] && echo "$TREE" > "$CACHE"
+echo "✅ Pre-push OK: se puede subir."

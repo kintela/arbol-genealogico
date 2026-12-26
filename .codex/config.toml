@@ -1,0 +1,7 @@
+# Config de proyecto Codex (requiere que el proyecto sea "trusted").
+model = "gpt-6.2-sol"
+model_reasoning_effort = "medium"
+
+[mcp_servers.context7]
+url = "https://mcp.context7.com/mcp"
+env_http_headers = { "CONTEXT7_API_KEY" = "CONTEXT7_API_KEY" }
