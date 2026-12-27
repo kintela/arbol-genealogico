@@ -2,7 +2,7 @@
 // Hook PreToolUse de los subagentes del flujo multiagente.
 // Uso: node restringir.js <modo>
 //   specs   -> Edit/Write solo dentro de specs/** (planner)
-//   lectura -> sin Edit/Write; Bash solo para validar: npm run build|test|test:coverage|lint|typecheck, npx tsc|vitest, git diff|status|log|branch|show (reviewer)
+//   lectura -> sin Edit/Write; Bash solo para validar: npm run build|test|test:coverage|test:mutation|quality|lint|typecheck, npx tsc|vitest, git diff|status|log|branch|show (reviewer)
 //   sin-git -> Bash libre salvo git que escriba (commit, push, merge, checkout, reset, stash, rebase, tag, add) (implementer)
 //   principal -> sesión principal (.claude/settings.json): solo la regla común
 // Regla común a todos los modos: nadie salta los hooks de Husky (--no-verify, commit -n, HUSKY=0, core.hooksPath).
@@ -48,14 +48,14 @@ process.stdin.on('end', () => {
     }
     if (modo === 'lectura') {
       const permitidas = [
-        /^npm (test|run (build|test|test:coverage|lint|lint:smells|typecheck))\b/,
+        /^npm (test|run (build|test|test:coverage|test:mutation|quality|lint|lint:smells|typecheck))\b/,
         /^npx (tsc|vitest run)\b/,
         /^git (diff|status|log|branch|show)\b/,
-        /^cd [^&;|]+ ?&& ?(npm (test|run (build|test|test:coverage|lint|lint:smells|typecheck))|npx (tsc|vitest run))\b/
+        /^cd [^&;|]+ ?&& ?(npm (test|run (build|test|test:coverage|test:mutation|quality|lint|lint:smells|typecheck))|npx (tsc|vitest run))\b/
       ];
       const hayEncadenado = /[;|]|&&(?!\s*(npm|npx))|`|\$\(/.test(orden.replace(/^cd [^&;|]+ ?&& ?/, ''));
       if (hayEncadenado || !permitidas.some((r) => r.test(orden))) {
-        bloquear('El revisor solo puede ejecutar npm test, npm run build|test:coverage|lint|lint:smells|typecheck, npx tsc, npx vitest run y git diff/status/log/branch/show. Orden rechazada: ' + orden);
+        bloquear('El revisor solo puede ejecutar npm test, npm run build|test:coverage|test:mutation|quality|lint|lint:smells|typecheck, npx tsc, npx vitest run y git diff/status/log/branch/show. Orden rechazada: ' + orden);
       }
     }
     if (modo === 'sin-git' && /\bgit\s+(commit|push|merge|checkout|switch|reset|stash|rebase|tag|add|cherry-pick|branch\s+-[dD])\b/.test(orden)) {
