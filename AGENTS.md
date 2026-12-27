@@ -24,7 +24,7 @@ La aplicación está en la raíz del repositorio (no en una subcarpeta).
 - `src/shared/`: código usado por más de una feature (scope global): `components/`, `hooks/`, `utils/`, `types/`, `constants/`.
 - `src/lib/supabase/client.ts`: cliente de Supabase para el navegador. `src/lib/supabase/server.ts`: cliente para servidor (Server Components, Route Handlers, Server Actions).
 - `public/`: recursos estáticos.
-- `docs/adr/`: decisiones de arquitectura propias de esta app (ADR), una por fichero. La app nace sin ninguna; se escriben con `templates/adr-template.md` cuando haga falta (ver «Decisiones de arquitectura»). `docs/constitution.md`: constitución del proyecto. `specs/`: specs, planes y tareas. `templates/spec-template.md`: plantilla de spec.
+- `docs/adr/`: decisiones de arquitectura propias de esta app (ADR), una por fichero, desde `templates/adr-template.md` (ver «Decisiones de arquitectura»). La estructura del código está en el ADR 0001. `docs/constitution.md`: constitución del proyecto. `specs/`: specs, planes y tareas. `templates/spec-template.md`: plantilla de spec.
 - `docs/dependencies.md`: inventario de dependencias (para qué sirve cada una, por qué está en `dependencies` o `devDependencies` y qué saber de ella). El resto de documentos del proyecto van también en `docs/`.
 - `MEMORY.md`: estado actual del proyecto.
 - `.agents/`: fuente única para Claude Code y Codex. `.agents/skills/sdd/`: skill SDD. `.agents/agents/*.md`: subagentes (con `tier:`). `.agents/models.env`: modelo de cada tier en Claude y en Codex.
@@ -73,67 +73,36 @@ npm run db:link        # SOLO EL USUARIO: enlaza el repo con el proyecto remoto 
 npm run db:push        # SOLO EL USUARIO: aplica las migraciones pendientes en la BD real, con confirmación
 ```
 
-- Desarrollo: `npm run dev`. Build de producción: `npm run build`. Servir el build: `npm run start`.
-- Lint: `npm run lint`; calidad completa (lint + código muerto + duplicado): `npm run quality`. Tipos: `npm run typecheck` (`tsc --noEmit`).
-- **Fase del producto y observabilidad: antes de planificar, implementar o revisar una funcionalidad, carga la skill `observability`** (`.agents/skills/observability/SKILL.md`). La fase está en `app-phase.json` (`mvp` | `crecimiento` | `escala`) y decide los umbrales de cobertura, el mutation testing, los navegadores E2E y el muestreo de Sentry; solo la cambia el usuario con `/subir-fase`. Cada funcionalidad pasa por las **4 preguntas** (¿comportamiento conocido?, ¿coste de fallar alto?, ¿requisito estable?, ¿simulable?): 3–4 SÍ → TESTEAR (TDD completo); 3–4 NO → OBSERVAR (TDD del happy path, la feature entra en `observar` y se instrumenta con `src/shared/observability/track.ts`); 2/2 → HÍBRIDA.
-- **Estrategia de tests: pirámide + user-centric. Antes de escribir o planificar tests, carga la skill `testing`** (`.agents/skills/testing/SKILL.md`), que define roles, ejemplos y reglas de cada nivel. Resumen:
-  - Unit (60–70 %): funciones puras, lógica de negocio, cálculos y validaciones, en `src/shared/utils/` o `src/features/<feature>/domain/`; tests `*.node.test.ts`, rápidos (< 10 ms), aislados y deterministas.
-  - Integración (20–30 %): flujos de usuario, interacción entre componentes y estado compartido; tests `*.test.tsx` con `renderWithProviders` (`test/utils/render.tsx`, providers reales + `user`), servicios simulados con `vi.mock` (camino feliz en `beforeEach`, error/vacío con `*Once`) o MSW, y siempre éxito, error, vacío y carga. Queries por prioridad: `getByRole` > `getByLabelText` > `getByText` > `getByTestId` (último recurso). `getBy*` para lo que existe, `queryBy*` para comprobar ausencia, `findBy*` para lo asíncrono. Nunca probar estado interno ni usar `querySelector`.
-  - E2E (5–10 %): flujos críticos de negocio y regresiones, Playwright en chromium, firefox y webkit.
-  - Cobertura por riesgo y por fase (umbrales en `vitest.config.mts`, que lee `app-phase.json`; los valores de abajo son los de la fase `escala`, en `mvp` solo se exige el Core y las features de `observar` no tienen umbral): **Core** (`domain/`, `application/`: cálculos, precios, pagos, validaciones) 100 % en cualquier fase y mutation score ≥ 80 % (`npm run test:mutation`); **Infraestructura** (tipos, constantes, `application/ports/`, `infrastructure/`, `composition.ts`, `lib/supabase`) excluida, sin tests; global funciones 100 %, líneas/ramas/sentencias 80 %; estado (`shared/providers/`, `features/*/presentation/state/`) 95 %; `presentation/` y `components/` 85 %; `services/`, `actions.ts`, `queries.ts` 80 %. Flujos principales de la spec con test ≥ 90 % (los críticos, todos).
-- Tests unitarios y de componentes: **Vitest** (`vitest.config.mts`), todos bajo `test/`.
-  - `*.test.tsx` → proyecto `ui` (jsdom + React Testing Library + `@testing-library/jest-dom` + `user-event`).
-  - `*.node.test.ts` → proyecto `node` (lógica pura, servidor, acceso a datos).
-  - Red simulada con **MSW** (`test/msw/server.ts`); una petición sin handler hace fallar el test. Nunca llamar a Supabase real ni usar credenciales en tests.
-  - Importar siempre `describe`, `it`, `expect`, `vi`… desde `"vitest"`. **No activar `globals: true`** en `vitest.config.mts`: los tests se comprueban con `npm run typecheck` y el build de Next, y sin import TypeScript no reconoce esas funciones. No excluir los tests de `tsconfig.json` para tapar errores de tipos.
-  - Acotar con `npx vitest run <ruta>`. Cobertura con `npm run test:coverage` (umbrales en `vitest.config.mts`; se suben en una spec, no se bajan sin aprobación).
-- Tests end-to-end: **Playwright** (`playwright.config.ts`), en `e2e/*.spec.ts`, en chromium, firefox, webkit y mobile-chrome (acotar con `--project=chromium`). Ante un fallo, seguir el «Protocolo ante un fallo» de la skill `testing`: leer `test-results/results.json` y el `error-context.md` antes de relanzar nada. Solo flujos críticos, con **Page Object Model** obligatorio (`e2e/pages/`, inyectados con `e2e/fixtures.ts`). Regresión visual con `toHaveScreenshot` en `e2e/visual/` (proyecto `visual`, Chromium; baselines por sistema en `e2e/__screenshots__/`, se commitean). Siempre contra Supabase **local** (Docker; `scripts/e2e.sh` arranca, resetea con `supabase/seed.sql` y pasa las claves locales), nunca contra producción; si faltan navegadores: `npx playwright install chromium firefox webkit`.
+- **Antes de escribir, planificar o revisar tests, carga la skill `testing`** (`.agents/skills/testing/SKILL.md`): niveles, cobertura, configuración de Vitest y Playwright, y qué hacer ante un fallo. Los tests nunca usan servicios de producción ni credenciales, y los umbrales no se bajan sin aprobación.
+- **Antes de planificar, implementar o revisar una funcionalidad, carga la skill `observability`** (`.agents/skills/observability/SKILL.md`): decide si se testea a fondo o se observa (4 preguntas) según la fase de `app-phase.json`, que solo cambia el usuario con `/subir-fase`.
 - Las variables necesarias están en `.env.local` (local) y en Vercel (production, preview y development). Obtener valores de forma segura; nunca inspeccionar ni divulgar secretos.
 
 ## Estructura: monolito modular (hexagonal)
 
-Dos reglas:
-
-1. **Entre módulos («Scope Rule»): ¿lo usa más de una feature? → `src/shared/`. ¿Solo una? → `src/features/<feature>/`.**
-2. **Dentro de un módulo: las dependencias van siempre hacia `domain/`.** Lo vigila ESLint (`arquitectura/capas`, en `scripts/eslint-capas.mjs`).
+Decisión, motivos y detalle en `docs/adr/0001-monolito-modular-hexagonal.md`. **Léelo antes de planificar una funcionalidad o de crear un módulo, un caso de uso, un puerto o un adaptador.**
 
 ```
 src/
-├── app/                         # SOLO rutas: page/layout/route finos que montan features
-├── features/                    # un módulo por funcionalidad, en kebab-case
-│   └── pedidos/
-│       ├── domain/              # entidades y reglas: funciones puras, sin paquetes externos (unit al 100 %)
-│       ├── application/         # casos de uso, uno por fichero (unit al 100 %, con adaptadores en memoria)
-│       │   └── ports/           # interfaces que necesita el caso de uso (repositorio-pedidos.ts)
-│       ├── infrastructure/      # adaptadores: repositorio-supabase.ts, repositorio-memoria.ts
-│       ├── presentation/        # actions.ts ("use server"), componentes, hooks/, state/
-│       └── composition.ts       # conecta cada puerto con su adaptador y entrega los casos de uso
-├── shared/                      # scope global: components/, hooks/, utils/, types/, constants/, providers/
-└── lib/                         # clientes de infraestructura: supabase/, sentry/…
+├── app/                    # solo rutas: montan features, sin lógica de negocio
+├── features/<feature>/     # un módulo por funcionalidad, en kebab-case
+│   ├── domain/             # reglas puras
+│   ├── application/        # casos de uso, uno por fichero, y ports/
+│   ├── infrastructure/     # adaptadores (Supabase, memoria)
+│   ├── presentation/       # actions.ts, componentes, hooks/, state/
+│   └── composition.ts      # conecta puertos y adaptadores; solo servidor
+├── shared/                 # lo que usa más de una feature
+└── lib/                    # clientes de infraestructura: supabase/, sentry/
 ```
 
-| Capa | Puede importar de |
-|---|---|
-| `domain/` | `domain/` y código puro de `shared/` (`utils`, `types`, `constants`, `observability/errors`) |
-| `application/` | lo mismo + `application/` |
-| `infrastructure/` | `domain/`, `application/`, `shared/`, `lib/` y paquetes externos |
-| `presentation/` | `domain/`, `application/`, `composition.ts`, `shared/`; nunca `infrastructure/` ni `lib/supabase` |
-| `composition.ts` | todo lo de su feature |
-
-- Recorrido de una petición: `src/app/` → `presentation/actions.ts` → `composition.ts` → caso de uso → puerto ← adaptador.
-- `composition.ts` se importa solo desde el servidor (Server Actions, Server Components, scripts), nunca desde un componente `"use client"`.
-- `domain/` y `application/` no usan paquetes de npm ni leen reloj, red o variables de entorno: eso entra por parámetro o por un puerto.
-- **Capas solo donde hay reglas de negocio.** Una feature que casi solo llama a un servicio (p. ej. `auth` con Supabase Auth) va sin capas: `actions.ts`, `queries.ts` y componentes en su raíz.
-- Una feature **nunca importa de otra**: lo común sube a `shared/` cuando lo necesita la segunda, y dos features se combinan en `src/app/`. `shared/` y `lib/` no importan de `features/`.
-- Lo que deba guardarse «todo o nada» va en una función de PostgreSQL (migración) detrás de un único método del puerto.
-- `src/app/` no contiene lógica de negocio. Sin archivos barril (`index.ts` que reexportan): imports directos, porque en Next mezclan servidor y cliente.
+- Las dependencias van siempre hacia `domain/` y una feature nunca importa de otra. Lo comprueba ESLint (`scripts/eslint-capas.mjs`): si falla, se corrige el diseño, no la regla.
+- **Capas solo donde hay reglas de negocio.** Una feature que casi solo llama a un servicio (p. ej. `auth`) lleva `actions.ts`, `queries.ts` y componentes en su raíz.
+- Lo usa una feature → `src/features/<feature>/`. Lo usa más de una → `src/shared/`.
+- Sin archivos barril (`index.ts` que reexportan): imports directos.
 - Estado: primero en el servidor o en la URL; Context de React solo para estado de cliente realmente global, en `shared/providers/`.
-- Tests: `test/unit/` imita la ruta del código y no necesita Supabase (`test/unit/features/pedidos/domain/total.node.test.ts`, `test/unit/features/pedidos/presentation/Pedido.test.tsx`); `test/integration/` prueba los adaptadores y las políticas RLS contra Supabase local (`npm run test:integration`, solo con Supabase); `e2e/`, los flujos críticos.
-- Los adaptadores de Supabase reciben el cliente como parámetro: así sirven a la web (con la sesión del usuario) y a los scripts.
 
 ## Decisiones de arquitectura (ADR)
 
-La estructura de partida es la de este documento y no necesita ADR. Se propone uno (`docs/adr/NNNN-titulo.md`, desde `templates/adr-template.md`) cuando el usuario lo pida o cuando una decisión propia de la app sea cara de deshacer: cambiar la estructura, elegir un proveedor, permitir un paquete en el núcleo o partir un módulo. Nace en estado «propuesto» y solo el usuario lo pasa a «aceptado». Un ADR aceptado manda sobre las reglas generales de este documento en lo que decide; si cambia algo escrito aquí, se actualiza en el mismo cambio. No se reescribe: lo sustituye otro ADR.
+La estructura del código está decidida en el ADR 0001. Se propone otro (`docs/adr/NNNN-titulo.md`, desde `templates/adr-template.md`) cuando el usuario lo pida o cuando una decisión propia de la app sea cara de deshacer: cambiar la estructura, elegir un proveedor, permitir un paquete en el núcleo o partir un módulo. Nace en estado «propuesto» y solo el usuario lo pasa a «aceptado». Un ADR aceptado manda sobre las reglas generales de este documento en lo que decide; si cambia algo escrito aquí, se actualiza en el mismo cambio. No se reescribe: lo sustituye otro ADR.
 
 ## Diseño: SOLID y patrones
 
