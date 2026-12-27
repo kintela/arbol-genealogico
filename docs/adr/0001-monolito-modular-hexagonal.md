@@ -3,6 +3,7 @@
 - **Estado:** aceptado
 - **Fecha:** 2026-12-26
 - **Decide:** Kintela
+- **Ampliado:** 2026-12-27, con el detalle que estaba en `AGENTS.md`. La decisión no cambia.
 
 ## Contexto
 
@@ -26,12 +27,15 @@ Lo que condiciona la arquitectura:
 
 ```
 src/features/arbol/
-├─ domain/           # reglas puras en TypeScript
-├─ application/      # casos de uso
+├─ domain/           # entidades y reglas puras en TypeScript
+├─ application/      # casos de uso, uno por fichero
 │  └─ ports/         # interfaces que necesita el núcleo
 ├─ infrastructure/   # adaptadores: Supabase y memoria
-└─ presentation/     # Server Actions y componentes React
+├─ presentation/     # Server Actions, componentes React, hooks/ y state/
+└─ composition.ts    # conecta cada puerto con su adaptador y entrega los casos de uso
 ```
+
+Recorrido de una petición: `src/app/` → `presentation/actions.ts` → `composition.ts` → caso de uso → puerto ← adaptador.
 
 ### Correspondencia con la arquitectura hexagonal
 
@@ -47,14 +51,20 @@ src/features/arbol/
 
 | Capa | Puede importar |
 | --- | --- |
-| `domain` | Nada externo |
-| `application` | `domain` |
-| `infrastructure` | `application`, `domain`, `src/lib` |
-| `presentation` | `application`, `domain`, `src/shared` |
+| `domain` | `domain` y código puro de `src/shared` (`utils`, `types`, `constants`, `observability/errors`) |
+| `application` | Lo mismo y `application` |
+| `infrastructure` | `domain`, `application`, `src/shared`, `src/lib` y paquetes externos |
+| `presentation` | `domain`, `application`, `composition.ts` y `src/shared`; nunca `infrastructure` ni `src/lib/supabase` |
+| `composition.ts` | Todo lo de su módulo |
 
-- `src/app` contiene solo rutas. Los adaptadores se conectan con los casos de uso en el servidor, en un único punto de composición por módulo.
-- Un módulo no importa otro. Lo común va a `src/shared`.
+- `src/app` contiene solo rutas, y es donde se combinan dos módulos.
+- Un módulo no importa otro. Lo común sube a `src/shared` cuando lo necesita el segundo. `src/shared` y `src/lib` no importan de `src/features`.
+- `composition.ts` se importa solo desde el servidor (Server Actions, Server Components y scripts), nunca desde un componente con `"use client"`.
+- `domain` y `application` no usan paquetes de npm ni leen reloj, red o variables de entorno: eso entra por parámetro o por un puerto. Permitir un paquete exige otro ADR.
+- Los adaptadores de Supabase reciben el cliente como parámetro. Así sirven a la web, con la sesión del usuario, y a los scripts.
+- Lo que deba guardarse "todo o nada" va en una función de PostgreSQL, detrás de un único método del puerto.
 - Un módulo sin reglas propias, como `auth`, no necesita las cuatro capas.
+- Sin archivos barril (`index.ts` que reexportan): en Next.js mezclan código de servidor y de cliente.
 
 ### Ejemplo
 
