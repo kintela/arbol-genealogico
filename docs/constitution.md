@@ -60,9 +60,13 @@ docs/constitution.md → AGENTS.md → MEMORY.md → spec.md → plan.md → imp
 
 Ante contradicciones entre documentos, código y decisiones aprobadas, el agente debe señalar el conflicto y solicitar una decisión. No resolverlo silenciosamente ni tomar el comportamiento accidental del código como autoridad suficiente.
 
-## 4. Spec-Driven Development obligatorio
+## 4. SDD y TDD obligatorios
 
-SDD es el proceso fundamental de desarrollo. Para todo cambio funcional relevante, el flujo obligatorio es:
+SDD y TDD son el proceso fundamental de desarrollo y tienen el mismo rango: la spec define qué se construye y los tests, escritos antes que el código, lo demuestran.
+
+### 4.1 Spec-Driven Development
+
+Para todo cambio funcional relevante, el flujo obligatorio es:
 
 1. **Contexto:** entender la petición, el repositorio y las restricciones relevantes.
 2. **Constitución:** comprobar los principios y límites aplicables.
@@ -71,7 +75,7 @@ SDD es el proceso fundamental de desarrollo. Para todo cambio funcional relevant
 5. **Aprobación de la especificación:** aprobación explícita antes de diseñar o implementar.
 6. **Plan:** decisiones técnicas y pasos derivados de la spec aprobada.
 7. **Aprobación del plan:** aprobación explícita antes de implementar.
-8. **Implementación:** solo lo autorizado por la spec y el plan.
+8. **Implementación:** solo lo autorizado por la spec y el plan, con TDD (4.2).
 9. **Validación:** comprobar criterios de aceptación y controles de calidad; informar con precisión lo ejecutado y lo no ejecutado.
 10. **Actualización de `MEMORY.md`:** solo si cambió el estado real vigente.
 
@@ -83,6 +87,13 @@ La spec se guarda en `specs/NNN-nombre-funcionalidad/spec.md` y su plan en `plan
 
 Si surge una necesidad que contradice o amplía la spec durante la implementación, detener el trabajo afectado, proponer la actualización y obtener nueva aprobación antes de continuar.
 
+### 4.2 Test-Driven Development
+
+- Todo código con lógica se escribe con TDD: no hay código de producción sin un test que haya fallado antes.
+- Cadena obligatoria: ejemplos en la spec → lista de tests en el plan → ciclo Rojo-Verde-Refactor por tarea. Cada criterio de aceptación tiene al menos un test.
+- `domain/` y `application/` llevan TDD completo en cualquier fase. En el resto, la profundidad depende de la clasificación TESTEAR, OBSERVAR o HÍBRIDA (sección 9).
+- Los tests son la documentación viva del comportamiento. El procedimiento (tres leyes de TDD, Fake It, Triangulación) está en `AGENTS.md` y en la skill `testing`.
+
 ## 5. Principios arquitectónicos
 
 ### 5.1 Plataforma
@@ -92,7 +103,7 @@ Si surge una necesidad que contradice o amplía la spec durante la implementaci�
 - Los Server Components son el punto de partida; usar Client Components solo cuando se necesite estado/eventos, APIs del navegador o librerías exclusivamente cliente. Mantener los límites cliente-servidor explícitos y pequeños.
 - No mover lógica o datos al navegador por conveniencia si puede mantenerse de forma segura en el servidor.
 - Separar el código que usa secretos o credenciales privilegiadas del código ejecutable en el navegador.
-- Los límites de módulos, carpetas y componentes se eligen según la responsabilidad real y el alcance aprobado; no imponer una arquitectura por capas no documentada.
+- La arquitectura es un monolito modular hexagonal (`docs/adr/0001-monolito-modular-hexagonal.md`). Las capas de 5.2 son obligatorias en los módulos con reglas de negocio; los demás no las necesitan. No se añaden otras capas sin un ADR aceptado.
 
 ### 5.2 Estructura por scopes («Scope Rule»)
 
@@ -101,7 +112,17 @@ Si surge una necesidad que contradice o amplía la spec durante la implementaci�
 - Sin archivos barril (`index.ts` de reexportación). El detalle operativo está en el apartado de estructura de `AGENTS.md`.
 - Cada funcionalidad con reglas de negocio es un módulo con capas (`domain/`, `application/`, `infrastructure/`, `presentation/`) y sus dependencias van siempre hacia `domain/`, que no conoce Next, React ni Supabase. Lo comprueba ESLint; cambiarlo exige un ADR aceptado por el usuario.
 
-### 5.3 Server Actions y Route Handlers
+### 5.3 Principios SOLID
+
+El código nuevo cumple SOLID, aplicado a funciones, módulos e interfaces, sin exigir clases:
+
+- **Responsabilidad única:** un caso de uso por fichero y una sola razón de cambio por módulo.
+- **Abierto/cerrado:** un proveedor nuevo es un adaptador nuevo, no un cambio en `domain/`.
+- **Sustitución de Liskov:** los adaptadores de un puerto son intercambiables, incluido el adaptador en memoria de los tests.
+- **Segregación de interfaces:** puertos pequeños, con solo lo que necesitan sus casos de uso.
+- **Inversión de dependencias:** los casos de uso dependen de puertos, nunca de Supabase, Next.js o React.
+
+### 5.4 Server Actions y Route Handlers
 
 - Las Server Actions y los Route Handlers son puntos de entrada del servidor invocables externamente: validar toda entrada, autenticar y autorizar cada operación, limitar los datos devueltos y gestionar errores sin filtrar secretos.
 - Elegir el mecanismo según el contrato y consumidor definidos en la spec y el plan aprobados.
@@ -160,7 +181,7 @@ Si surge una necesidad que contradice o amplía la spec durante la implementaci�
 - Calidad estática: `npm run quality` (ESLint + SonarJS, knip, jscpd) en verde antes de terminar; los code smells se corrigen en el paso Refactor según la skill `code-quality`, sin desactivar reglas para aprobar.
 - Fase del producto (`app-phase.json`: MVP → crecimiento → escala) y framework de las 4 preguntas (skill `observability`): cada funcionalidad se clasifica en el plan como TESTEAR, OBSERVAR o HÍBRIDA. Los umbrales de cobertura, mutation y E2E dependen de la fase; el Core (dinero, seguridad, reglas de negocio) es 100 % en cualquier fase. La fase solo la cambia el usuario (`/subir-fase`). Lo que se observa se instrumenta en Sentry con métricas de negocio, sin datos personales.
 - Estabilidad como característica del producto: los errores se clasifican (red, negocio, chunks, terceros) con severidad y se agrupan; ninguna funcionalidad tumba la página (`FeatureBoundary`); cada versión se mide con Release Health frente al error budget de la fase, y si se agota se prioriza la estabilidad sobre funcionalidades nuevas.
-- TDD obligatorio para el código con lógica (profundidad según la clasificación anterior): ejemplos en la spec → lista de tests en el plan → ciclo Rojo-Verde-Refactor por tarea, con las tres leyes de TDD, Fake It y Triangulación. Los tests son la documentación viva del comportamiento.
+- TDD según la sección 4.2: una tarea con lógica no está terminada sin sus tests en verde.
 - Estrategia de tests: pirámide de tests y enfoque user-centric según la skill `testing`. Unit (Vitest, `node`) para lógica pura en `domain/` y `application/`; integración (Vitest `ui`, Testing Library, `userEvent`, MSW) para flujos de usuario; E2E (**Playwright**, navegadores según la fase) solo para flujos críticos y regresiones. Cobertura mínima según la fase (en `escala`: funciones 100 %, líneas/ramas/sentencias 80 %); Core (`domain/`, `application/`) 100 % siempre. Tests primero en la lógica nueva. Sin servicios productivos ni credenciales en los tests.
 
 ## 10. Decisiones arquitectónicas reservadas
@@ -183,7 +204,7 @@ Priorizar cambios pequeños y controlados, preservación del comportamiento exis
 
 ## 12. Versionado de la constitución
 
-Esta constitución cambia solo por decisión explícita del responsable. Versión inicial: 1.0.0.
+Esta constitución cambia solo por decisión explícita del responsable. Versión inicial: 1.0.0. Versión actual: 1.1.0 (arquitectura hexagonal, SOLID y TDD explícitos).
 
 - **MAJOR:** elimina o redefine un principio de forma incompatible.
 - **MINOR:** añade un principio o amplía materialmente uno existente.
