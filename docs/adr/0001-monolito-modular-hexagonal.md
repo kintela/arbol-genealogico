@@ -13,7 +13,7 @@ Lo que condiciona la arquitectura:
 - **Equipo:** una sola persona, con fecha de entrega.
 - **Despliegue:** el mismo código se ejecuta en Vercel y en el Docker que usará el evaluador.
 - **Reglas propias:** un vínculo no puede crear ciclos, la pareja es simétrica y la colocación en el diagrama debe respetar los parentescos.
-- **Tecnología variable en los bordes:** Supabase remoto o local, correo real o de prueba, y datos que llegan desde la interfaz o desde un Excel.
+- **Tecnología variable en los bordes:** Supabase remoto o local, y correo real o de prueba. Los datos se crean y editan desde la interfaz; el Excel familiar solo se usa en una carga inicial única, con un script.
 - **Método:** SDD y TDD. Las reglas deben poder probarse antes de tener interfaz o base de datos.
 
 ## Decisión
@@ -40,7 +40,7 @@ src/features/arbol/
 | Núcleo | `domain/` y `application/` | `creaCiclo`, `vincularHijo` |
 | Puertos de entrada | Las funciones de los casos de uso | `vincularHijo` |
 | Puertos de salida | `application/ports/` | `RepositorioArbol` |
-| Adaptadores de entrada | `presentation/` y `scripts/` | Server Action, importador del Excel |
+| Adaptadores de entrada | `presentation/` y `scripts/` | Server Action, script de carga inicial |
 | Adaptadores de salida | `infrastructure/` | Repositorio de Supabase, repositorio en memoria |
 
 ### Reglas de dependencia
@@ -92,7 +92,7 @@ Los tests unitarios pasan un repositorio en memoria. La aplicación pasa el de S
 - Las reglas del árbol se prueban sin navegador ni Supabase.
 - Cambiar un proveedor afecta a su adaptador, no al dominio.
 - Los cambios son localizables. Añadir un tipo de vínculo toca `arbol` y una migración, no `auth` ni `fotos`.
-- La importación del Excel reutiliza los mismos casos de uso desde la línea de comandos.
+- La carga inicial del Excel, que se hace una sola vez, reutiliza los mismos casos de uso y pasa por las mismas reglas.
 
 **En contra**
 
