@@ -87,6 +87,13 @@ El mismo ciclo vale con Testing Library: primero el test del flujo («al pulsar 
 
 Regla de reparto: si se puede probar en un nivel más bajo, se prueba ahí. Un E2E solo para lo que, si se rompe, rompe el negocio (alta, login, compra, guardar datos).
 
+## Configuración y ubicación
+
+- `test/unit/` imita la ruta del código y no necesita Supabase. `test/integration/` prueba los adaptadores y las políticas RLS contra Supabase local (`npm run test:integration`). `e2e/`, los flujos críticos.
+- Importar siempre `describe`, `it`, `expect`, `vi`… desde `"vitest"`. **No activar `globals: true`** en `vitest.config.mts`: los tests pasan por `npm run typecheck` y el build de Next, y sin import TypeScript no reconoce esas funciones. No excluir los tests de `tsconfig.json` para tapar errores de tipos.
+- Red simulada con MSW (`test/msw/server.ts`): una petición sin handler hace fallar el test. Nunca llamar a Supabase real ni usar credenciales.
+- Acotar con `npx vitest run <ruta>` o, en E2E, con `--project=chromium`. Si faltan navegadores: `npx playwright install chromium firefox webkit`.
+
 ## Dónde vive la lógica pura
 
 La lógica sin React ni E/S va en `src/shared/utils/` o `src/features/<feature>/domain/`. Esas carpetas exigen **100 %** de cobertura en todo (funciones, líneas, ramas, sentencias). Si una función de un componente o de una Server Action tiene lógica (cálculo, validación, transformación), se extrae ahí y se prueba como unit.
