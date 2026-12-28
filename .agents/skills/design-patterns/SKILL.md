@@ -55,23 +55,23 @@ Dominio en español, sufijos técnicos en inglés: el código usa las mismas pal
 | Pieza | Convención | Ejemplo |
 | --- | --- | --- |
 | Entidades y objetos de valor | PascalCase. En un módulo sin capas, basta con tipos | `Persona`, `FechaParcial` |
-| Puertos | Dominio + sufijo (`Repository`, `Reader`, `Writer`), en `application/ports/`, fichero en kebab-case | `PersonaRepository` (`persona-repository.ts`) |
-| Adaptadores | Prefijo técnico + nombre del puerto, en `infrastructure/`; su fábrica empieza por `create` | `SupabasePersonaRepository`, `InMemoryPersonaRepository`, `createSupabasePersonaRepository(db)` |
+| Puertos | Dominio + sufijo (`Repository`, `Reader`, `Writer`), en `application/ports/`, fichero en kebab-case. Uno por conjunto de reglas, no uno por entidad | `ArbolRepository` (`arbol-repository.ts`) |
+| Adaptadores | Prefijo técnico + nombre del puerto, en `infrastructure/`; su fábrica empieza por `create` | `SupabaseArbolRepository`, `InMemoryArbolRepository`, `createSupabaseArbolRepository(db)` |
 | Casos de uso | Verbo en infinitivo y camelCase, porque son funciones; uno por fichero | `crearPersona` (`crear-persona.ts`) |
 | Puntos de entrada | No hay controladores: Server Actions con sufijo `Action` en `presentation/actions.ts`, o Route Handlers en `app/api/<recurso>/route.ts` con `GET`, `POST`… | `crearPersonaAction` |
 | Barriles | Ninguno: imports directos | — |
 
 ```ts
-// application/ports/persona-repository.ts
-export interface PersonaRepository { guardar(p: Persona): Promise<void> }
+// application/ports/arbol-repository.ts
+export interface ArbolRepository { guardarPersona(p: Persona): Promise<void> }
 
 // application/crear-persona.ts
 export const crearPersona =
-  (repo: PersonaRepository) => async (datos: DatosPersona) => { /* … */ }
+  (repo: ArbolRepository) => async (datos: DatosPersona) => { /* … */ }
 
-// infrastructure/supabase-persona-repository.ts
-export const createSupabasePersonaRepository =
-  (db: SupabaseClient): PersonaRepository => ({ /* … */ })
+// infrastructure/supabase-arbol-repository.ts
+export const createSupabaseArbolRepository =
+  (db: SupabaseClient): ArbolRepository => ({ /* … */ })
 ```
 
 Una feature sin reglas de negocio no lleva capas ni puertos «por si acaso».
