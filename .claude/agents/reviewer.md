@@ -2,7 +2,7 @@
 name: reviewer
 description: SDD - revisa una spec como QA (clarificación) o valida la implementación RF por RF. Nunca modifica nada. Úsalo desde la skill flujo.
 tools: Read, Grep, Glob, Bash
-model: opus
+model: claude-opus-5-6
 hooks:
   PreToolUse:
     - matcher: "Bash"

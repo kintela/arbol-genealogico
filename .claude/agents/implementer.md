@@ -2,7 +2,7 @@
 name: implementer
 description: SDD - implementa UNA tarea de un plan aprobado con TDD (Rojo-Verde-Refactor), y para. No hace commit, push ni merge. Úsalo desde la skill flujo, una llamada por tarea.
 tools: Read, Grep, Glob, Write, Edit, Bash
-model: sonnet
+model: claude-sonnet-5-6
 hooks:
   PreToolUse:
     - matcher: "Bash"

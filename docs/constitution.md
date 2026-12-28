@@ -28,7 +28,7 @@ La constitución define principios, no una descripción exhaustiva del código. 
 ├── templates/
 │   └── spec-template.md
 ├── .agents/{skills,agents}/   (fuente única Claude/Codex; skill SDD y subagentes)
-├── .agents/models.env        (tier -> modelo Claude/Codex)
+├── .agents/models.env        (tier -> modelo Claude/Codex, versiones fijadas)
 ├── .claude/{commands,hooks}/  (solo Claude; .claude/{skills,agents} se generan)
 ├── .codex/                   (generado por scripts/agents-sync.sh)
 ├── scripts/agents-sync.sh
