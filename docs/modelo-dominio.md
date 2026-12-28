@@ -54,6 +54,6 @@ erDiagram
 - Límite de árboles propios por cuenta: comprobación al crear el árbol, no un UNIQUE sobre `propietario_id`, para poder ampliarlo sin migrar datos.
 - Fechas como texto (`1867`, `1867-03`, `1867-03-12`), para guardar la precisión parcial del Excel.
 
-## Siguiente paso propuesto
+## Siguiente paso
 
-Escribir el primer test que falla: `creaCiclo` en `domain/`, con `RepositorioArbol` en memoria y el contrato `repoContract` compartido con el futuro adaptador de Supabase.
+El orden de trabajo lo marcan las HU de `docs/requisitos.md`. Cada una pasa por spec, plan y TDD (constitución, 4). Este modelo sirve de apoyo para el plan.
