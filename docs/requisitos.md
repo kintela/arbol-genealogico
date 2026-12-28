@@ -71,7 +71,6 @@ Prioridad MoSCoW: M = Must, S = Should, C = Could, W = Won't (por ahora). Los id
 - DADO el despliegue en Vercel, CUANDO pulso «Entrar con Google», ENTONCES accedo con mi cuenta.
 - DADO el despliegue Docker, CUANDO abro el login, ENTONCES no aparece el botón de Google.
 
-**HU-03 (C).** Login con Passkey.
 
 ### Árboles
 
@@ -138,7 +137,6 @@ Prioridad MoSCoW: M = Must, S = Should, C = Could, W = Won't (por ahora). Los id
 
 **HU-15 (W).** Que los usuarios importen Excels o árboles externos (GEDCOM incluido). Solo hay carga semilla.
 
-**HU-16 (W).** Enviar email cada vez que alguien inicia sesión.
 
 ## 7. Requisitos no funcionales
 
@@ -177,10 +175,11 @@ Todo cambio funcional relevante (§4.1 de `docs/constitution.md`) parte de una H
 
 ### Ideas pendientes
 
-- Login con Passkey (HU-03, Could).
 - Importar GEDCOM (HU-15, Won't por ahora).
 - Varios árboles propios por cuenta (hoy limitado a 1, D8).
+- Exportar el árbol a PDF
 
 ### Registro de cambios
 
 - 2026-12-28: primera versión; alcance multi-familia; límite de 1 árbol propio por cuenta (D8); dudas D1 a D10 decididas.
+- 2026-12-28: se retiran HU-03 (Passkey) y HU-16 (email en cada inicio de sesión); sus números no se reutilizan.
