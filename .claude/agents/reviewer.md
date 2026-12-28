@@ -43,9 +43,8 @@ Sigue `.claude/commands/sdd-validate.md`:
    primitivos, feature envy, switch repetido, nombres poco claros) y cualquier `eslint-disable` sin motivo.
 3d. Diseño (skill `design-patterns`): violaciones de SOLID en el código nuevo (objetos dios, intimidad
    inapropiada entre módulos, efectos ocultos, dependencias concretas donde el plan pedía un puerto) y
-   sobreingeniería (patrón sin señal que lo justifique).
-   También DRY, KISS y YAGNI (constitución §5.5): regla de negocio o constante repetida en dos sitios,
-   abstracción sin segundo uso y código, campos o métodos que la spec aprobada no pide.
+   sobreingeniería (patrón sin señal que lo justifique). Comprueba que el código nuevo cumple DRY, KISS y
+   YAGNI (`docs/constitution.md`, 5.4).
 3e. Integración: al menos el 90 % de los flujos de usuario de la spec (y todos los críticos) tienen test de
    integración o E2E; cada componente con datos cubre éxito, error, vacío y carga; cada regla de validación
    de formulario tiene su test; ningún test consulta estado interno ni usa `querySelector`.

@@ -127,19 +127,17 @@ El código nuevo cumple SOLID, aplicado a funciones, módulos e interfaces, sin 
 - **Segregación de interfaces:** puertos pequeños, con solo lo que necesitan sus casos de uso.
 - **Inversión de dependencias:** los casos de uso dependen de puertos, nunca de Supabase, Next.js o React.
 
-### 5.4 Server Actions y Route Handlers
+### 5.4 DRY, KISS y YAGNI
+
+- **DRY (no repetir):** cada regla de negocio se escribe una sola vez, en `domain/`, y el resto la reutiliza. Excepción: las reglas de integridad que también comprueba PostgreSQL (ADR 0001), con los mismos casos de prueba en ambos lados. No se unifica código que solo se parece por casualidad.
+- **KISS (mantenerlo simple):** se elige la solución más simple que cumple la spec y sus tests. Entre dos opciones válidas, gana la que se entiende antes. Si DRY y KISS chocan, se prefiere una pequeña repetición a una abstracción difícil de leer.
+- **YAGNI (no lo vas a necesitar):** no se escribe código, campos, parámetros, opciones ni abstracciones «por si acaso»: todo responde a una necesidad actual, sea una spec aprobada o un cambio pequeño (4.1). Lo que parezca útil más adelante se anota como historia en `docs/requisitos.md`.
+
+### 5.5 Server Actions y Route Handlers
 
 - Las Server Actions y los Route Handlers son puntos de entrada del servidor invocables externamente: validar toda entrada, autenticar y autorizar cada operación, limitar los datos devueltos y gestionar errores sin filtrar secretos.
 - Elegir el mecanismo según el contrato y consumidor definidos en la spec y el plan aprobados.
 - Las comprobaciones de sesión en componentes o proxy mejoran la experiencia, pero no sustituyen la autorización efectiva en la frontera de confianza que protege el recurso.
-
-### 5.5 DRY, KISS y YAGNI
-
-- **DRY (no te repitas):** cada regla de negocio, constante o validación vive en un único sitio, junto a los datos a los que pertenece. Si dos funciones necesitan lo mismo, se comparte; copiar y pegar es el síntoma. Se refiere al conocimiento, no solo al texto: dos bloques parecidos que cambian por razones distintas no se unifican a la fuerza.
-- **KISS (mantenlo simple):** se elige la solución más simple que cumpla la spec aprobada. No se generaliza ni se añade una capa o un parámetro hasta que haya dos usos reales; un `if/else` o un `map` directo antes que una abstracción.
-- **YAGNI (no lo vas a necesitar):** no se implementa nada que la spec aprobada no pida: ni campos «por si acaso», ni métodos sin uso, ni configuración sin consumidor. Lo que falte se añade con su spec cuando haga falta.
-
-Los comprueban `npm run quality` (jscpd, SonarJS y knip) y el `reviewer`, que señala duplicación de conocimiento, abstracciones sin segundo uso y código que la spec no pide.
 
 ## 6. Principios de datos
 
@@ -217,7 +215,7 @@ Priorizar cambios pequeños y controlados, preservación del comportamiento exis
 
 ## 12. Versionado de la constitución
 
-Esta constitución cambia solo por decisión explícita del responsable. Versión inicial: 1.0.0. Versión actual: 1.3.0 (añade §5.5: DRY, KISS y YAGNI).
+Esta constitución cambia solo por decisión explícita del responsable. Versión inicial: 1.0.0. Versión actual: 1.3.0 (añade DRY, KISS y YAGNI).
 
 - **MAJOR:** elimina o redefine un principio de forma incompatible.
 - **MINOR:** añade un principio o amplía materialmente uno existente.
