@@ -112,9 +112,9 @@ src/
 
 La estructura del código está decidida en el ADR 0001. Se propone otro (`docs/adr/NNNN-titulo.md`, desde `templates/adr-template.md`) cuando el usuario lo pida o cuando una decisión propia de la app sea cara de deshacer: cambiar la estructura, elegir un proveedor, permitir un paquete en el núcleo o partir un módulo. Nace en estado «propuesto» y solo el usuario lo pasa a «aceptado». Un ADR aceptado manda sobre las reglas generales de este documento en lo que decide; si cambia algo escrito aquí, se actualiza en el mismo cambio. No se reescribe: lo sustituye otro ADR.
 
-## Diseño: SOLID y patrones
+## Diseño: principios y patrones
 
-El código nuevo sigue SOLID y usa patrones **solo cuando hay una señal que los justifique** (skill `design-patterns`): Strategy en vez de `switch` que crecen, Observer/eventos para efectos secundarios desacoplados, Factory para creación compleja, Command para deshacer o auditar, composición en vez de herencia, funciones puras con los efectos en el borde y puertos/adaptadores cuando hay reglas de negocio que aislar de Supabase. Estilo funcional (funciones, objetos tipados y hooks antes que clases). Nada de objetos dios ni de sobreingeniería: un `if/else` simple no necesita un patrón.
+El código nuevo sigue SOLID, DRY, KISS y YAGNI (`docs/constitution.md`, 5.3 y 5.4) y usa patrones **solo cuando hay una señal que los justifique** (skill `design-patterns`): Strategy en vez de `switch` que crecen, Observer/eventos para efectos secundarios desacoplados, Factory para creación compleja, Command para deshacer o auditar, composición en vez de herencia, funciones puras con los efectos en el borde y puertos/adaptadores cuando hay reglas de negocio que aislar de Supabase. Estilo funcional (funciones, objetos tipados y hooks antes que clases). Nada de objetos dios ni de sobreingeniería: un `if/else` simple no necesita un patrón.
 
 ## Convenciones
 
