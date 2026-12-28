@@ -17,6 +17,8 @@ La constitución define principios, no una descripción exhaustiva del código. 
 ├── CLAUDE.md                 (generado: importa AGENTS.md)
 ├── docs/
 │   ├── constitution.md
+│   ├── requisitos.md         (requisitos de toda la app: HU, RNF y decisiones)
+│   ├── modelo-dominio.md     (entidades, reglas y ER)
 │   └── dependencies.md       (inventario de dependencias)
 ├── specs/
 │   └── NNN-nombre-funcionalidad/
@@ -38,6 +40,8 @@ Responsabilidades:
 - `AGENTS.md`: instrucciones operativas sobre cómo deben trabajar los agentes en el repositorio.
 - `MEMORY.md`: estado real y vigente del proyecto; conciso, no es un histórico ni fuente de requisitos.
 - `docs/constitution.md`: principios, restricciones y decisiones fundamentales.
+- `docs/requisitos.md`: historias de usuario (HU), requisitos no funcionales (RNF) y decisiones de toda la aplicación; origen de las specs.
+- `docs/modelo-dominio.md`: entidades, reglas de dominio y modelo entidad-relación.
 - `docs/dependencies.md`: inventario de dependencias y su motivo.
 - `specs/NNN-nombre-funcionalidad/spec.md`: especificación y criterios de aceptación de un cambio.
 - `specs/NNN-nombre-funcionalidad/plan.md`: plan técnico aprobado para implementar esa especificación.
@@ -48,12 +52,13 @@ Las especificaciones y planes se almacenan exclusivamente en `specs/NNN-nombre-f
 ## 3. Jerarquía de autoridad
 
 ```text
-docs/constitution.md → AGENTS.md → MEMORY.md → spec.md → plan.md → implementación
+docs/constitution.md → AGENTS.md → MEMORY.md → docs/requisitos.md → spec.md → plan.md → implementación
 ```
 
 - La constitución gobierna los principios del proyecto.
 - `AGENTS.md` gobierna la forma operativa de trabajar de los agentes y no puede contradecir la constitución.
 - `MEMORY.md` describe el estado actual; no introduce requisitos ni sustituye especificaciones.
+- `docs/requisitos.md` define qué necesita la aplicación en conjunto. Una spec detalla una o varias de sus HU y no puede contradecirlas; si hace falta, se cambia antes la HU.
 - Una spec aprobada define qué debe hacer el cambio y cómo se comprobará.
 - Un plan aprobado define cómo se implementará una spec; debe derivarse de ella y no ampliar su alcance.
 - El código implementa el plan y debe respetar todos los niveles anteriores.
@@ -71,7 +76,7 @@ Para todo cambio funcional relevante, el flujo obligatorio es:
 1. **Contexto:** entender la petición, el repositorio y las restricciones relevantes.
 2. **Constitución:** comprobar los principios y límites aplicables.
 3. **Estado actual:** consultar `MEMORY.md` y verificar los hechos relevantes en el código.
-4. **Especificación:** alcance, comportamiento esperado, exclusiones y criterios de aceptación verificables.
+4. **Especificación:** a partir de una o varias HU de `docs/requisitos.md` (si no existe, se añade y se aprueba antes): alcance, comportamiento esperado, exclusiones y criterios de aceptación verificables.
 5. **Aprobación de la especificación:** aprobación explícita antes de diseñar o implementar.
 6. **Plan:** decisiones técnicas y pasos derivados de la spec aprobada.
 7. **Aprobación del plan:** aprobación explícita antes de implementar.
@@ -204,7 +209,7 @@ Priorizar cambios pequeños y controlados, preservación del comportamiento exis
 
 ## 12. Versionado de la constitución
 
-Esta constitución cambia solo por decisión explícita del responsable. Versión inicial: 1.0.0. Versión actual: 1.1.0 (arquitectura hexagonal, SOLID y TDD explícitos).
+Esta constitución cambia solo por decisión explícita del responsable. Versión inicial: 1.0.0. Versión actual: 1.2.0 (las specs parten de `docs/requisitos.md`).
 
 - **MAJOR:** elimina o redefine un principio de forma incompatible.
 - **MINOR:** añade un principio o amplía materialmente uno existente.
