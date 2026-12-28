@@ -4,7 +4,7 @@ description: Úsala al diseñar o planificar una funcionalidad, al refactorizar 
 ---
 # Diseño: SOLID y patrones, con criterio
 
-Objetivo: código fácil de cambiar y de testear. Los patrones resuelven problemas concretos; **no todo código los necesita**. Antes de abstraer, la pregunta es: ¿qué cambio futuro probable abarata esto?
+Objetivo: código fácil de cambiar y de testear. Los patrones resuelven problemas concretos; **no todo código los necesita**. Antes de abstraer, la pregunta es: ¿qué necesidad actual lo pide? Un cambio futuro «probable» no basta (YAGNI).
 
 Estilo del stack: TypeScript funcional. Funciones, objetos tipados y hooks antes que clases; `satisfies Record<...>` para mapas de implementaciones; dependencias por parámetro. Las clases solo si aportan (estado encapsulado con ciclo de vida).
 
@@ -194,7 +194,7 @@ En React es lo mismo: componentes que reciben `children` o slots y hooks que com
 | Lógica que muta estado externo o depende de fechas, red o almacenamiento | Función pura + efectos en el borde |
 | Reglas de negocio mezcladas con Supabase | Puerto + adaptador |
 
-**No aplicarlo** si: hay un único caso o dos ramas simples (un `if/else` o un ternario están bien); la implementación es simple y no es probable que cambie; la abstracción cuesta más de entender que el código que sustituye. Regla práctica: la segunda vez se tolera, **la tercera se abstrae** (salvo un `switch` de negocio que ya se sabe que crecerá).
+**No aplicarlo** si: hay un único caso o dos ramas simples (un `if/else` o un ternario están bien); la implementación es simple y no es probable que cambie; la abstracción cuesta más de entender que el código que sustituye. Regla práctica: la segunda vez se tolera, **la tercera se abstrae** (salvo un `switch` de negocio cuyos casos nuevos ya están en una spec aprobada).
 
 ```ts
 // ❌ sobreingeniería: no hace falta Strategy
