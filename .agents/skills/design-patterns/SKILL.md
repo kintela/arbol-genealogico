@@ -15,8 +15,8 @@ Estilo del stack: TypeScript funcional. Funciones, objetos tipados y hooks antes
 | **S**ingle Responsibility | Una sola razón para cambiar | Reglas en `domain/`, casos de uso en `application/`, estado y efectos en hooks, interfaz en componentes pequeños, datos en `infrastructure/`. Nada de «objetos dios» |
 | **O**pen/Closed | Abierto a extensión, cerrado a modificación | Strategy (mapa de implementaciones), composición de componentes (`children`, slots), eventos. Añadir un caso = añadir una entrada, no tocar un `switch` |
 | **L**iskov Substitution | Un subtipo sustituye al tipo base sin sorpresas | Todas las implementaciones de un contrato (estrategias, adaptadores, repositorios en memoria de los tests) cumplen el mismo tipo y las mismas reglas: no lanzan donde otras devuelven, no ignoran campos |
-| **I**nterface Segregation | Nadie depende de lo que no usa | Props e interfaces pequeñas: pasar `price` y no el `Product` entero si solo usa el precio; puertos separados (`CartReader`, `CartWriter`) si hay consumidores distintos |
-| **D**ependency Inversion | Depender de abstracciones | El caso de uso recibe un puerto (`CartRepository`); Supabase es un adaptador. En tests se pasa una implementación en memoria, sin `vi.mock` |
+| **I**nterface Segregation | Nadie depende de lo que no usa | Props e interfaces pequeñas: pasar `price` y no el `Product` entero si solo usa el precio; puertos separados (`PedidoReader`, `PedidoWriter`) si hay consumidores distintos |
+| **D**ependency Inversion | Depender de abstracciones | El caso de uso recibe un puerto (`PedidoRepository`); Supabase es un adaptador. En tests se pasa una implementación en memoria, sin `vi.mock` |
 
 ## Puertos y adaptadores en los módulos
 
@@ -27,26 +27,52 @@ La estructura de capas está en `AGENTS.md`. Ejemplo mínimo:
 const MAX_LINEAS = 50;
 export const admiteLinea = (lineas: readonly Linea[]) => lineas.length < MAX_LINEAS;
 
-// application/ports/repositorio-pedidos.ts: lo que el caso de uso necesita
-export interface RepositorioPedidos {
+// application/ports/pedido-repository.ts: lo que el caso de uso necesita
+export interface PedidoRepository {
   lineasDe(pedidoId: string): Promise<Linea[]>;
   guardarLinea(pedidoId: string, linea: Linea): Promise<void>;
 }
 
 // application/anadir-linea.ts: orquesta, sin saber de Supabase
-export const crearAnadirLinea = (repo: RepositorioPedidos) => async (pedidoId: string, linea: Linea) => {
+export const anadirLinea = (repo: PedidoRepository) => async (pedidoId: string, linea: Linea) => {
   if (!admiteLinea(await repo.lineasDe(pedidoId))) throw new BusinessError("max_lineas", "El pedido está completo");
   await repo.guardarLinea(pedidoId, linea);
 };
 
 // composition.ts: el único sitio de la web que conoce el adaptador real, con la sesión de cada petición
-export async function anadirLinea(pedidoId: string, linea: Linea) {
-  const repo = crearRepositorioSupabase(await createClient());
-  return crearAnadirLinea(repo)(pedidoId, linea);
+export async function anadirLineaAPedido(pedidoId: string, linea: Linea) {
+  const repo = createSupabasePedidoRepository(await createClient());
+  return anadirLinea(repo)(pedidoId, linea);
 }
 ```
 
-En los tests, el caso de uso recibe `crearRepositorioMemoria()`. Las comprobaciones que dos usuarios a la vez podrían saltarse se garantizan **también** en la base de datos (restricción o función).
+En los tests, el caso de uso recibe `createInMemoryPedidoRepository()`. Las comprobaciones que dos usuarios a la vez podrían saltarse se garantizan **también** en la base de datos (restricción o función).
+
+### Nombres
+
+Dominio en español, sufijos técnicos en inglés: el código usa las mismas palabras que `docs/requisitos.md` y el patrón se reconoce.
+
+| Pieza | Convención | Ejemplo |
+| --- | --- | --- |
+| Entidades y objetos de valor | PascalCase. En un módulo sin capas, basta con tipos | `Persona`, `FechaParcial` |
+| Puertos | Dominio + sufijo (`Repository`, `Reader`, `Writer`), en `application/ports/`, fichero en kebab-case | `PersonaRepository` (`persona-repository.ts`) |
+| Adaptadores | Prefijo técnico + nombre del puerto, en `infrastructure/`; su fábrica empieza por `create` | `SupabasePersonaRepository`, `InMemoryPersonaRepository`, `createSupabasePersonaRepository(db)` |
+| Casos de uso | Verbo en infinitivo y camelCase, porque son funciones; uno por fichero | `crearPersona` (`crear-persona.ts`) |
+| Puntos de entrada | No hay controladores: Server Actions con sufijo `Action` en `presentation/actions.ts`, o Route Handlers en `app/api/<recurso>/route.ts` con `GET`, `POST`… | `crearPersonaAction` |
+| Barriles | Ninguno: imports directos | — |
+
+```ts
+// application/ports/persona-repository.ts
+export interface PersonaRepository { guardar(p: Persona): Promise<void> }
+
+// application/crear-persona.ts
+export const crearPersona =
+  (repo: PersonaRepository) => async (datos: DatosPersona) => { /* … */ }
+
+// infrastructure/supabase-persona-repository.ts
+export const createSupabasePersonaRepository =
+  (db: SupabaseClient): PersonaRepository => ({ /* … */ })
+```
 
 Una feature sin reglas de negocio no lleva capas ni puertos «por si acaso».
 

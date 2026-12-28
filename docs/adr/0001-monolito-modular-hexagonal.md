@@ -43,9 +43,9 @@ Recorrido de una petición: `src/app/` → `presentation/actions.ts` → `compos
 | --- | --- | --- |
 | Núcleo | `domain/` y `application/` | `creaCiclo`, `vincularHijo` |
 | Puertos de entrada | Las funciones de los casos de uso | `vincularHijo` |
-| Puertos de salida | `application/ports/` | `RepositorioArbol` |
+| Puertos de salida | `application/ports/` | `ArbolRepository` |
 | Adaptadores de entrada | `presentation/` y `scripts/` | Server Action, script de carga inicial |
-| Adaptadores de salida | `infrastructure/` | Repositorio de Supabase, repositorio en memoria |
+| Adaptadores de salida | `infrastructure/` | `SupabaseArbolRepository`, `InMemoryArbolRepository` |
 
 ### Reglas de dependencia
 
@@ -69,15 +69,15 @@ Recorrido de una petición: `src/app/` → `presentation/actions.ts` → `compos
 ### Ejemplo
 
 ```ts
-// application/ports/repositorio-arbol.ts
-export interface RepositorioArbol {
+// application/ports/arbol-repository.ts
+export interface ArbolRepository {
   vinculos(arbol: Id): Promise<Vinculo[]>
   guardarVinculo(arbol: Id, padre: Id, hijo: Id): Promise<void>
 }
 
 // application/vincular-hijo.ts
 export const vincularHijo =
-  (repo: RepositorioArbol) =>
+  (repo: ArbolRepository) =>
   async (arbol: Id, padre: Id, hijo: Id): Promise<void> => {
     if (creaCiclo(await repo.vinculos(arbol), padre, hijo)) throw new CicloError()
     await repo.guardarVinculo(arbol, padre, hijo)
