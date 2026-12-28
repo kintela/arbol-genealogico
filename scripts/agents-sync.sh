@@ -5,12 +5,13 @@
 #   AGENTS.md                 instrucciones del proyecto (Codex lo lee nativo)
 #   .agents/skills/<n>/       skills (SKILL.md: formato común a ambos)
 #   .agents/agents/<n>.md     subagentes, frontmatter con `tier:` (top|alto|medio|rapido)
-#   .agents/models.env        tabla tier -> modelo Claude / modelo+esfuerzo Codex
+#   .agents/models.env        tabla tier -> modelo Claude / modelo+esfuerzo Codex, y versión mínima de Claude Code
 #
 # Generado (no editar; se puede regenerar siempre):
 #   CLAUDE.md                 "@AGENTS.md" + bloque propio de Claude si existe
 #   .claude/skills/<n>        symlink -> ../../.agents/skills/<n>
-#   .claude/agents/<n>.md     tier -> model: (opus/sonnet/haiku/...)
+#   .claude/agents/<n>.md     tier -> model: (claude-opus-5-6...)
+#   model: de una SKILL.md    solo esa línea, y solo si la skill lleva `tier:` (p. ej. flujo)
 #   .codex/agents/<n>.toml    tier -> model + model_reasoning_effort
 #   .codex/config.toml        modelo por defecto + MCP context7 (solo si no existe)
 #
@@ -59,13 +60,15 @@ ROOT="$(pwd)"
 mkdir -p .agents
 if [ ! -f .agents/models.env ]; then
 cat > .agents/models.env <<'ENV'
-# tier    claude-model        codex-model      codex-effort
-# Revisar al salir modelos nuevos; luego: bash agents-sync.sh
-top       claude-fable-5-2    gpt-6.3-astra    high
-alto      opus                gpt-6.2-sol      high
-medio     sonnet              gpt-6.2-sol      medium
-rapido    haiku               gpt-6-luna       low
-default   opus                gpt-6.2-sol      medium
+# tier       claude-model        codex-model      codex-effort
+# Versiones fijadas a mano. Al cambiar una: revisa la fila claude-code y ejecuta npm run agents:sync
+top          claude-fable-5-2    gpt-6.3-astra    high
+alto         claude-opus-5-6     gpt-6.2-sol      high
+medio        claude-sonnet-5-6   gpt-6.2-sol      medium
+rapido       claude-haiku-5-5    gpt-6-luna       low
+default      claude-opus-5-6     gpt-6.2-sol      medium
+# Versión mínima de Claude Code que admite esos modelos (la comprueba npm run agents:check)
+claude-code  2.1.354
 ENV
 fi
 col(){ awk -v t="$1" -v c="$2" '$1==t{print $c}' .agents/models.env; }
@@ -88,6 +91,15 @@ mkdir -p .agents/skills .claude/skills
 for d in .agents/skills/*/; do
   [ -f "$d/SKILL.md" ] || continue
   n="$(basename "$d")"; dst=".claude/skills/$n"
+  tier="$(awk 'NR>1&&/^---$/{exit} /^tier:/{print $2}' "$d/SKILL.md")"
+  if [ -n "$tier" ]; then
+    cm="$(col "$tier" 2)"
+    if [ -z "$cm" ]; then say "! $n: tier '$tier' no está en models.env"
+    else
+      awk -v m="$cm" 'NR>1&&/^---$/{f=1} !f&&/^model:/{$0="model: " m} 1' "$d/SKILL.md" > "$d/SKILL.md.tmp"
+      mv "$d/SKILL.md.tmp" "$d/SKILL.md"
+    fi
+  fi
   if link "../../.agents/skills/$n" "$dst"; then
     if [ -L "$dst" ]; then say "+ $n"; else say "+ $n (copia: en Windows activa el Modo desarrollador para usar symlinks)"; fi
   else say "! $dst es carpeta real: muévela a .agents/skills/ y relanza"; fi

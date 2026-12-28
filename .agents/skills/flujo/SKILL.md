@@ -3,8 +3,9 @@ name: flujo
 description: Flujo multiagente completo (issue, rama, spec, plan, implementación, validación y cierre) con planner, implementer y reviewer. Úsala solo cuando el usuario la invoque (/flujo en Claude Code, $flujo en Codex) seguida de la petición.
 argument-hint: <descripción de la petición>
 disable-model-invocation: true
-model: sonnet
-allowed-tools: Read, Grep, Glob, Edit, Write, Agent, Bash(git:*), Bash(gh:*), Bash(npm:*), Bash(npx tsc:*), Bash(npx vitest:*), Bash(npx playwright:*), Bash(vercel:*), Bash(snyk:*)
+tier: medio
+model: claude-sonnet-5-6
+allowed-tools: Read, Grep, Glob, Edit, Write, Agent, Bash(git:*), Bash(gh:*), Bash(npm:*), Bash(npx tsc:*), Bash(npx vitest:*), Bash(npx playwright:*), Bash(vercel:*), Bash(snyk:*), Bash(claude update)
 ---
 Eres el coordinador del flujo multiagente de este repositorio. Ejecutas el «Flujo de trabajo por petición»
 de `AGENTS.md` de punta a punta repartiendo el trabajo entre subagentes (`planner`, `implementer`,
@@ -25,7 +26,8 @@ de solo lectura, que pueden ir en paralelo).
   el prompt de la fase, espera a que termine y cierra su hilo. Ejemplo: «Spawn the `planner` agent with
   this task: Fase 2, issue #12… Wait for it and return its result».
 - **Modelos**: cada subagente lleva un `tier` (`planner` y `reviewer` alto, `implementer` medio, `explorer`
-  rápido) que `.agents/models.env` traduce al modelo de cada herramienta. No elijas modelo en la llamada.
+  rápido) que `.agents/models.env` traduce al modelo de cada herramienta, con la versión fijada. No elijas
+  modelo en la llamada.
 - **Límites**: en Claude Code los impone el hook `.claude/hooks/restringir.js` (`planner` solo escribe en
   `specs/`, `reviewer` solo lee y valida, `implementer` no usa git de escritura). En Codex no hay hook:
   `reviewer` y `explorer` van en sandbox de solo lectura, y tras cada llamada a `planner` o `implementer`
@@ -61,6 +63,11 @@ de solo lectura, que pueden ir en paralelo).
   Un issue duplicado se cierra como `not planned` con referencia al bueno.
 
 ## Fases
+**Antes de empezar** (solo Claude Code). Ejecuta `npm run agents:check`. Si falla, la versión instalada no
+admite los modelos de `.agents/models.env`: enseña al usuario la instalada y la mínima y pregúntale si
+quiere actualizar. Si acepta, ejecuta `claude update`, pídele que reinicie Claude Code y vuelva a lanzar
+`/flujo`, y para. Si no, avísale de que algún agente puede fallar y sigue solo si lo confirma.
+
 **0. Clasificar.** Con el paso 2 del flujo de AGENTS.md decide si es un cambio pequeño (sin spec) o grande
 (con spec). Si no está claro, pregunta. Antes de seguir comprueba `git status`: si hay cambios ajenos,
 avisa y para. En un cambio pequeño salta las fases 2, 3 y 5: implementa con `implementer` directamente,
