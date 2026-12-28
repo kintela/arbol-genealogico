@@ -107,6 +107,8 @@ El desarrollo se apoya en agentes de IA (Claude Code y Codex), con reglas, skill
 | Documento | Contenido |
 |---|---|
 | [docs/constitution.md](docs/constitution.md) | Principios y límites del proyecto |
+| [docs/requisitos.md](docs/requisitos.md) | Requisitos de la app: historias, criterios y prioridades |
+| [docs/modelo-dominio.md](docs/modelo-dominio.md) | Entidades, reglas y modelo de datos |
 | [docs/adr/](docs/adr/) | Decisiones de arquitectura |
 | [docs/dependencies.md](docs/dependencies.md) | Para qué sirve cada dependencia |
 | [AGENTS.md](AGENTS.md) | Cómo trabajan los agentes en el repositorio |

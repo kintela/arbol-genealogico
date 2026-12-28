@@ -21,7 +21,7 @@ Si dos áreas chocan, mandan la seguridad y la integridad de los datos.
 <!-- Completar a mano: qué es la aplicación, quién la usa, idioma y formatos (moneda, fechas, locale). -->
 Aplicación web arbol-genealogico. **Pendiente de describir.**
 
-El repositorio sigue Spec-Driven Development: las especificaciones viven en `specs/NNN-nombre/` (cada una con `spec.md`, `plan.md` y `tasks.md`) y los principios y el alcance de cada tipo de cambio, en `docs/constitution.md`. El flujo SDD está en `.agents/skills/sdd/SKILL.md`. Esta guía fija la práctica de trabajo por petición y las reglas para agentes.
+El repositorio sigue Spec-Driven Development: las especificaciones viven en `specs/NNN-nombre/` (cada una con `spec.md`, `plan.md` y `tasks.md`) y los principios y el alcance de cada tipo de cambio, en `docs/constitution.md`. Cada spec parte de una o varias historias (HU) de `docs/requisitos.md`. El flujo SDD está en `.agents/skills/sdd/SKILL.md`. Esta guía fija la práctica de trabajo por petición y las reglas para agentes.
 
 ## Estructura relevante
 
@@ -32,7 +32,7 @@ La aplicación está en la raíz del repositorio (no en una subcarpeta).
 - `src/shared/`: código usado por más de una feature (scope global): `components/`, `hooks/`, `utils/`, `types/`, `constants/`.
 - `src/lib/supabase/client.ts`: cliente de Supabase para el navegador. `src/lib/supabase/server.ts`: cliente para servidor (Server Components, Route Handlers, Server Actions).
 - `public/`: recursos estáticos.
-- `docs/adr/`: decisiones de arquitectura propias de esta app (ADR), una por fichero, desde `templates/adr-template.md` (ver «Decisiones de arquitectura»). La estructura del código está en el ADR 0001. `docs/constitution.md`: constitución del proyecto. `specs/`: specs, planes y tareas. `templates/spec-template.md`: plantilla de spec.
+- `docs/adr/`: decisiones de arquitectura propias de esta app (ADR), una por fichero, desde `templates/adr-template.md` (ver «Decisiones de arquitectura»). La estructura del código está en el ADR 0001. `docs/constitution.md`: constitución del proyecto. `docs/requisitos.md`: requisitos de toda la app (HU, RNF y decisiones), origen de las specs. `docs/modelo-dominio.md`: entidades, reglas y ER. `specs/`: specs, planes y tareas. `templates/spec-template.md`: plantilla de spec.
 - `docs/dependencies.md`: inventario de dependencias (para qué sirve cada una, por qué está en `dependencies` o `devDependencies` y qué saber de ella). El resto de documentos del proyecto van también en `docs/`.
 - `MEMORY.md`: estado actual del proyecto.
 - `.agents/`: fuente única para Claude Code y Codex. `.agents/skills/sdd/`: skill SDD. `.agents/agents/*.md`: subagentes (con `tier:`). `.agents/models.env`: modelo de cada tier en Claude y en Codex.
@@ -136,12 +136,13 @@ Aplicar siempre, sin que el usuario tenga que recordarlo, a toda petición que i
 
 1. **Issue.** Crear un issue en GitHub (`gh issue create`) con objetivo o problema, alcance, cambios previstos y criterios de aceptación, con la etiqueta `bug`, `enhancement` o `documentation`.
 2. **Rama.** Desde `dev` actualizada, crear la rama vinculada al issue y cambiar a ella: `gh issue develop <n> --base dev --name <tipo>/<descripcion-corta> --checkout`, con el tipo `feature/`, `fix/` o `docs/`. Comprobar antes `git status` y no arrastrar cambios ajenos.
-   - **Cambios grandes**: los que requieren spec según el §4 de `docs/constitution.md` («cambio funcional relevante»): comportamiento visible para el usuario, incluidos textos funcionales, límites y validaciones; contratos con sistemas externos; autenticación, autorización o datos personales; persistencia o modelo de datos; dependencias; arquitectura o infraestructura. Seguir el flujo SDD (`.agents/skills/sdd/SKILL.md`): en la rama, crear o actualizar primero la spec y obtener la aprobación explícita del usuario; después el plan, y su aprobación; y solo entonces implementar.
+   - **Cambios grandes**: los que requieren spec según el §4 de `docs/constitution.md` («cambio funcional relevante»): comportamiento visible para el usuario, incluidos textos funcionales, límites y validaciones; contratos con sistemas externos; autenticación, autorización o datos personales; persistencia o modelo de datos; dependencias; arquitectura o infraestructura. Seguir el flujo SDD (`.agents/skills/sdd/SKILL.md`): en la rama, comprobar que existe la HU en `docs/requisitos.md` (si falta, proponerla y esperar su aprobación), crear o actualizar primero la spec y obtener la aprobación explícita del usuario; después el plan, y su aprobación; y solo entonces implementar.
    - **Cambios pequeños**: los que el §4 de `docs/constitution.md` permite tramitar con proceso proporcional (correcciones que restauran el comportamiento esperado, documentación, estilo sin impacto funcional, dependencias de parche). Implementar directamente y, si afectan a una spec, actualizarla al final (paso 4).
    - Si no está claro en qué grupo cae, preguntar al usuario antes de implementar.
 3. **Implementación y validación.** Implementar en la rama y validar según «Validación antes de terminar» y el §9 de `docs/constitution.md`. Presentar al usuario los cambios, las validaciones hechas y las pruebas manuales que debe hacer. No hacer commit, push ni merge hasta que el usuario dé la implementación por validada.
 4. **Documentación.** Antes de cerrar, actualizar la documentación afectada (en los cambios grandes, la spec ya está aprobada: aquí se completan la trazabilidad, las tareas y lo que haya cambiado durante la implementación):
    - las specs de `specs/NNN-*/`: requisitos nuevos o modificados en EARS con la fecha y el issue de origen, casos límite, trazabilidad en `plan.md` y una tarea marcada como hecha en `tasks.md` con la validación realizada;
+   - `docs/requisitos.md`, si cambia una HU, un RNF o una decisión;
    - `docs/dependencies.md`, si cambia alguna dependencia;
    - `MEMORY.md`, si cambia el estado funcional o técnico actual (describe el estado actual, no un historial).
    Si el cambio no altera ningún comportamiento documentado, indicarlo en lugar de forzar una actualización.
