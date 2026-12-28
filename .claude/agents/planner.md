@@ -2,7 +2,7 @@
 name: planner
 description: SDD - redacta la spec, el plan y las tareas de una petición, o actualiza la spec ante un cambio. Solo escribe dentro de specs/. Úsalo desde la skill flujo; nunca escribe código.
 tools: Read, Grep, Glob, Write, Edit
-model: opus
+model: claude-opus-5-6
 hooks:
   PreToolUse:
     - matcher: "Edit|Write"

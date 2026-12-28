@@ -32,7 +32,8 @@
     "deps:check": "node scripts/deps-check.mjs",
     "prepare": "husky",
     "test:integration": "bash scripts/test-integration.sh",
-    "agents:sync": "bash scripts/agents-sync.sh"
+    "agents:sync": "bash scripts/agents-sync.sh",
+    "agents:check": "bash scripts/claude-check.sh"
   },
   "dependencies": {
     "@sentry/nextjs": "^11.29.0",
