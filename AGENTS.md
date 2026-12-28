@@ -119,6 +119,7 @@ El código nuevo sigue SOLID, DRY, KISS y YAGNI (`docs/constitution.md`, 5.3 y 5
 ## Convenciones
 
 - TypeScript/TSX, imports ES modules y alias `@/*` para `src/`.
+- Nombres de entidades, puertos, adaptadores y casos de uso: sección «Nombres» de la skill `design-patterns` (dominio en español, sufijos técnicos en inglés).
 - Componentes y funciones React en PascalCase; variables y funciones en camelCase; constantes de módulo en MAYÚSCULAS_CON_GUIONES_BAJOS. Rutas y carpetas en minúsculas.
 - Server Components por defecto; `"use client"` solo cuando haga falta estado, eventos o APIs del navegador.
 - Tailwind inline y estilos globales en `src/app/globals.css`.
