@@ -5,12 +5,13 @@ description: Úsala siempre que trabajes con Spec-Driven Development en este pro
 # Spec-Driven Development (SDD)
 ## Fuentes del proyecto
 - `docs/constitution.md` define la autoridad documental, las fases, aprobaciones y estructura oficial.
+- `docs/requisitos.md` reúne las historias (HU), los requisitos no funcionales (RNF) y las decisiones (D) de toda la app. Toda spec parte de una o varias HU y las cita en su campo **Origen**.
 - `AGENTS.md` define las instrucciones operativas para los agentes.
 - `MEMORY.md` resume el estado actual; verificarlo contra el código y actualizarlo solo si el estado real cambió de forma relevante.
 - `templates/spec-template.md` es la única plantilla y la referencia obligatoria de los apartados de `spec.md`. Copiar su estructura completa; no sustituirla por un esquema alternativo de esta skill.
 Si estas instrucciones parecen contradecir la constitución, AGENTS o la plantilla oficial, prevalecen esos documentos y debe señalarse la contradicción, no resolverla silenciosamente.
 ## Flujo
-Contexto → Constitución → Estado actual (`MEMORY.md`) → Spec → Aprobación de spec → Plan → Aprobación de plan → Tareas (`tasks.md`, cada una con su lista de tests) → Implementación tarea a tarea con TDD Rojo-Verde-Refactor (skill `testing`) → Validación → Actualización de memoria si cambió el estado real.
+Contexto → Constitución → Requisitos (HU en `docs/requisitos.md`) → Estado actual (`MEMORY.md`) → Spec → Aprobación de spec → Plan → Aprobación de plan → Tareas (`tasks.md`, cada una con su lista de tests) → Implementación tarea a tarea con TDD Rojo-Verde-Refactor (skill `testing`) → Validación → Actualización de memoria si cambió el estado real.
 - Antes de redactar la spec, comprobar que existe issue y rama de trabajo (`AGENTS.md`, «Flujo de trabajo por petición», pasos 1 y 2). Commit, push, merge y cierre siguen el paso 5.
 - No pasar a una fase que requiera aprobación sin aprobación explícita del usuario. Solo el usuario puede marcar una spec o un plan como aprobados.
 - La spec aprobada define qué comportamiento se implementa. Si falta una decisión funcional, detenerse y preguntar; no inventar requisitos.
@@ -24,6 +25,7 @@ Contexto → Constitución → Estado actual (`MEMORY.md`) → Spec → Aprobaci
 - Resolver las dudas funcionales antes de solicitar aprobación para implementación. Las dudas no resueltas deben quedar marcadas `[NECESITA ACLARACIÓN]` y bloquear aprobación si impiden determinar el comportamiento.
 - La spec expresa el QUÉ y el POR QUÉ. No incluir diseño técnico, arquitectura o nombres de archivos como requisitos funcionales.
 - Hacer las preguntas funcionales de una en una.
+- Si la funcionalidad no tiene HU, proponerla y esperar la aprobación del usuario antes de redactar la spec. Cada criterio Dado/Cuando/Entonces de la HU queda cubierto por al menos un RF.
 - Escribir requisitos funcionales verificables en EARS: CUANDO, SI, MIENTRAS o EL SISTEMA.
 - Al modificar una spec existente, anotar los requisitos nuevos o cambiados con su fecha y el issue de origen. No reestructurar specs antiguas para ajustarlas a la plantilla.
 - Distinguir comportamiento existente, decisiones aprobadas y cuestiones abiertas. No convertir preferencias técnicas en requisitos.

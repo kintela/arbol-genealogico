@@ -1,12 +1,17 @@
 # Spec NNN — <Nombre de la funcionalidad> 
+- **Estado:** Borrador <Borrador, Aprobada, Implementada o Descartada. Solo el usuario la aprueba.>
+- **Issue:** #<n>
+- **Origen:** <HU y RNF de `docs/requisitos.md` que cubre, p. ej. HU-07, RNF-2>
 ## Contexto y objetivo 
 <Qué problema resuelve y por qué merece la pena. Un párrafo.> 
 ## Usuarios / actores 
 <Quién lo usa.> 
 ## Historias de usuario 
-- H1: Como <rol> quiero <acción> para <beneficio>. 
+<Copiadas de `docs/requisitos.md`, con su mismo ID. Si solo se cubre una parte, decir cuál.>
+- HU-NN: Como <rol> quiero <acción> para <beneficio>. 
 ## Requisitos funcionales (criterios de aceptación en EARS) 
-- RF-1: CUANDO <evento>, EL SISTEMA <respuesta> (salida/resultado esperado). 
+<Cada criterio Dado/Cuando/Entonces de la HU queda cubierto por al menos un RF; anotar la HU entre paréntesis al final.>
+- RF-1: CUANDO <evento>, EL SISTEMA <respuesta> (salida/resultado esperado) (HU-NN). 
 - RF-2: SI <condición no deseada>, ENTONCES EL SISTEMA <respuesta>. 
 - RF-3: MIENTRAS <estado>, EL SISTEMA <respuesta>. 
 - RF-4: EL SISTEMA <comportamiento permanente>. 
@@ -23,12 +28,15 @@
 |---|---|---|---|---|
 | <p. ej. la API de precios no responde> | red | baja | «No hemos podido conectar» + Reintentar; el resto de la página sigue | `cart: Añadido al carrito` |
 ## Requisitos no funcionales 
-<Solo los que apliquen: rendimiento, seguridad, plataformas, idioma...> 
+<Solo los que apliquen: rendimiento, seguridad, plataformas, idioma... Citar el RNF-N de `docs/requisitos.md` y concretarlo para esta funcionalidad.> 
 ## Casos límite 
 <Vacíos, duplicados, datos corruptos, límites, concurrencia...> 
+## Dependencias 
+<Tablas, columnas, políticas RLS, endpoints, variables de entorno u otras specs que hacen falta y aún no existen. No inventarlos.> 
 ## Fuera de alcance 
 <Lo que explícitamente NO se hace en esta iteración.> 
 ## Criterios de finalización 
 <Ej.: todos los RF con test en verde + demo manual del flujo principal.> 
 ## Dudas abiertas 
+<Las ya decididas en `docs/requisitos.md` (D-N) no se repiten.>
 - [NECESITA ACLARACIÓN] <duda> 
