@@ -133,14 +133,6 @@ El código nuevo cumple SOLID, aplicado a funciones, módulos e interfaces, sin 
 - Elegir el mecanismo según el contrato y consumidor definidos en la spec y el plan aprobados.
 - Las comprobaciones de sesión en componentes o proxy mejoran la experiencia, pero no sustituyen la autorización efectiva en la frontera de confianza que protege el recurso.
 
-### 5.5 DRY, KISS y YAGNI
-
-- **DRY (no te repitas):** cada regla de negocio, constante o validación vive en un único sitio, junto a los datos a los que pertenece. Si dos funciones necesitan lo mismo, se comparte; copiar y pegar es el síntoma. Se refiere al conocimiento, no solo al texto: dos bloques parecidos que cambian por razones distintas no se unifican a la fuerza.
-- **KISS (mantenlo simple):** se elige la solución más simple que cumpla la spec aprobada. No se generaliza ni se añade una capa o un parámetro hasta que haya dos usos reales; un `if/else` o un `map` directo antes que una abstracción.
-- **YAGNI (no lo vas a necesitar):** no se implementa nada que la spec aprobada no pida: ni campos «por si acaso», ni métodos sin uso, ni configuración sin consumidor. Lo que falte se añade con su spec cuando haga falta.
-
-Los comprueban `npm run quality` (jscpd, SonarJS y knip) y el `reviewer`, que señala duplicación de conocimiento, abstracciones sin segundo uso y código que la spec no pide.
-
 ## 6. Principios de datos
 
 ### 6.1 Fuente de datos e integridad
@@ -217,7 +209,7 @@ Priorizar cambios pequeños y controlados, preservación del comportamiento exis
 
 ## 12. Versionado de la constitución
 
-Esta constitución cambia solo por decisión explícita del responsable. Versión inicial: 1.0.0. Versión actual: 1.3.0 (añade §5.5: DRY, KISS y YAGNI).
+Esta constitución cambia solo por decisión explícita del responsable. Versión inicial: 1.0.0. Versión actual: 1.2.0 (las specs parten de `docs/requisitos.md`).
 
 - **MAJOR:** elimina o redefine un principio de forma incompatible.
 - **MINOR:** añade un principio o amplía materialmente uno existente.
