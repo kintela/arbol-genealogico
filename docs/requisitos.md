@@ -51,12 +51,11 @@ Aplicación web **de uso general**: cualquier familia puede crear su propio árb
 | D7 | ¿Se permite autoregistro sin invitación? | Seguridad | Sí, abierto a cualquiera: crea su propio árbol o acepta una invitación. |
 | D8 | ¿Hay límite de árboles por cuenta? | Almacenamiento, coste Supabase | 1 árbol propio por cuenta, de momento. Los árboles compartidos no cuentan. El modelo admite varios; el límite es una regla configurable. |
 | D9 | ¿Cómo se protegen los datos de personas vivas (RGPD)? | Legal, privacidad | Árboles privados por defecto; aviso de uso responsable y borrado de árbol y cuenta. |
+| D10 | ¿Qué árbol ve el profesor en su Docker? El repositorio es público y el árbol real contiene datos de personas vivas. | Privacidad, entrega | Un árbol ficticio en el repositorio; el real se carga solo en producción. |
 
 ### Abiertas
 
-| # | Duda | Impacto | Propuesta |
-| --- | --- | --- | --- |
-| D10 | ¿Qué árbol ve el profesor en su Docker? El repositorio es público y el árbol real contiene datos de personas vivas. | Privacidad, entrega | Un árbol ficticio en el repositorio; el real se carga solo en producción. |
+Ninguna por ahora.
 
 ## 6. Requisitos funcionales (historias y criterios)
 
@@ -129,12 +128,13 @@ Prioridad MoSCoW: M = Must, S = Should, C = Could, W = Won't (por ahora). Los id
 **HU-13 (M).** Como desarrollador, quiero cargar una sola vez el Excel Martínez como árbol semilla con un script y revisión manual, para tener datos reales.
 - DADO el Excel, CUANDO ejecuto el script, ENTONCES genera un informe de dudas (padres y parejas inferidos por geometría) antes de cargar nada.
 - DADO el informe revisado, CUANDO confirmo, ENTONCES se carga un árbol «Familia Martínez» con las 383 fichas, como cualquier otro árbol.
-- DADO el Docker del profesor, CUANDO arranca, ENTONCES la cuenta demo tiene un árbol de ejemplo (cuál, pendiente de D10).
+- DADO el repositorio público, CUANDO se revisa su contenido, ENTONCES no contiene el Excel ni datos reales de la familia: el árbol real se carga solo en producción (D10).
 
 ### Entrega
 
 **HU-14 (M).** Como Evaluador, quiero lanzar la app con `docker compose up --build`, para evaluarla sin instalar nada más.
 - DADO Docker instalado, CUANDO ejecuto el comando, ENTONCES arranca app y Supabase con cuentas demo.
+- DADO el entorno Docker recién arrancado, CUANDO entro con una cuenta demo, ENTONCES veo un árbol ficticio de ejemplo (D10).
 
 **HU-15 (W).** Que los usuarios importen Excels o árboles externos (GEDCOM incluido). Solo hay carga semilla.
 
@@ -183,4 +183,4 @@ Todo cambio funcional relevante (§4.1 de `docs/constitution.md`) parte de una H
 
 ### Registro de cambios
 
-- 2026-12-28: primera versión; alcance multi-familia; límite de 1 árbol propio por cuenta (D8); dudas D1 a D9 decididas.
+- 2026-12-28: primera versión; alcance multi-familia; límite de 1 árbol propio por cuenta (D8); dudas D1 a D10 decididas.
