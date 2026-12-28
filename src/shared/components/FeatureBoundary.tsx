@@ -12,20 +12,20 @@ type State = { error: Error | null; eventId?: string };
  * la UI de respaldo y el resto de la app sigue funcionando. <FeatureBoundary feature="cart"><Cart /></FeatureBoundary>
  */
 export class FeatureBoundary extends Component<Props, State> {
-  state: State = { error: null };
+  override state: State = { error: null };
 
   static getDerivedStateFromError(error: Error): State {
     return { error };
   }
 
-  componentDidCatch(error: Error, info: ErrorInfo) {
+  override componentDidCatch(error: Error, info: ErrorInfo) {
     const eventId = reportError(error, { feature: this.props.feature, componentStack: info.componentStack ?? undefined });
     this.setState({ eventId });
   }
 
   private readonly reset = () => this.setState({ error: null, eventId: undefined });
 
-  render() {
+  override render() {
     const { error, eventId } = this.state;
     if (!error) return this.props.children;
     return this.props.fallback ?? <ErrorFallback error={error} eventId={eventId} onRetry={this.reset} />;

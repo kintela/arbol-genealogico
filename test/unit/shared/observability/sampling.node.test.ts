@@ -17,7 +17,7 @@ describe("fase del producto", () => {
 
 describe("muestreo por fase", () => {
   it("observa más cuanto más temprana es la fase", () => {
-    const [mvp, crecimiento, escala] = PHASES.map(samplingFor);
+    const [mvp, crecimiento, escala] = [samplingFor("mvp"), samplingFor("crecimiento"), samplingFor("escala")];
     expect(mvp.traces).toBeGreaterThan(crecimiento.traces);
     expect(crecimiento.traces).toBeGreaterThan(escala.traces);
     expect(mvp.replaysSession).toBeGreaterThan(escala.replaysSession);
