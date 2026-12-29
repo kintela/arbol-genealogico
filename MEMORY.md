@@ -5,16 +5,17 @@
 ## Estado actual del proyecto
 
 <!-- Qué es la aplicación y en qué punto está, en pocas líneas. -->
-Aplicación recién creada con `create-next-app`, con cliente de Supabase preparado en `src/lib/supabase/`. Sin funcionalidad todavía.
+Primera funcionalidad implementada: fichas de personas y sus progenitores, con los datos en memoria del servidor y sin login. El cliente de Supabase está preparado en `src/lib/supabase/`, pero la app aún no lo usa.
 
 ## Estado funcional actual
 
 <!-- Una línea por funcionalidad implementada, con la spec que la define (spec NNN). -->
-- Ninguna funcionalidad implementada.
+- Personas y progenitores (spec 001): `/` lista las personas; se crean y editan fichas con fechas parciales; hasta 2 progenitores, sin ciclos y al menos 12 años mayores que el hijo; máximo 500 fichas. Cubre HU-04 y HU-05 salvo el rol Lector y la validación en Postgres.
 
 ## Estado técnico actual
 
-- Next.js (App Router) con TypeScript estricto, Tailwind CSS y ESLint.
+- Next.js (App Router, `cacheComponents`) con TypeScript estricto (incluido `noUncheckedIndexedAccess`), Tailwind CSS y ESLint.
+- Módulo `src/features/arbol`: puerto `ArbolRepository` con `leer` y `actualizar` (aplica la regla y guarda sin `await` intermedio) y adaptador en memoria sobre `globalThis`.
 - Supabase (`@supabase/supabase-js` y `@supabase/ssr`); clientes en `src/lib/supabase/client.ts` y `server.ts`.
 - Despliegue en Vercel conectado a GitHub: `main` despliega en producción, el resto de ramas generan preview.
 - Arquitectura: monolito modular + hexagonal. Cada feature con reglas lleva `domain/`, `application/` (+ `ports/`), `infrastructure/`, `presentation/` y `composition.ts`.
@@ -26,7 +27,7 @@ Aplicación recién creada con `create-next-app`, con cliente de Supabase prepar
 ## Modelo de datos actual
 
 <!-- Tablas y relaciones confirmadas (cuando existan migraciones). -->
-Sin esquema todavía.
+Sin esquema todavía. El árbol (personas y filiaciones) vive en la memoria del proceso y se pierde al reiniciar o desplegar.
 
 ## Integraciones actuales
 
@@ -41,6 +42,9 @@ Sin esquema todavía.
 ## Limitaciones y deuda conocida
 
 <!-- Lo que se sabe que falta o está mal. -->
+- Excepciones temporales hasta la spec de Supabase (aprobadas en la spec 001): sin autenticación ni autorización, sin integridad en base de datos y sin aislamiento entre familias (HU-18, RNF-7, RNF-8). En producción cualquiera puede ver y cambiar los datos: solo ficticios.
+- En Vercel cada instancia tiene su memoria: los datos pueden no coincidir o desaparecer.
+- El foco del teclado se pierde al quitar un progenitor o al añadir el segundo.
 
 ## Trabajo en curso
 

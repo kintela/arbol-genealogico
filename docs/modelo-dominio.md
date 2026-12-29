@@ -19,7 +19,7 @@ Desarrolla las HU de `docs/requisitos.md` y sirve para cualquier familia. Alcanc
 2. Una filiación no crea ciclos (`creaCiclo`).
 3. Una persona tiene como máximo 2 progenitores.
 4. La pareja es simétrica y única por par de personas.
-5. El progenitor nace antes que el hijo, cuando ambas fechas se conocen. Es un aviso, no un bloqueo.
+5. El progenitor es al menos 12 años mayor que el hijo, cuando ambos nacimientos se conocen. Con fechas parciales solo se bloquea si no puede cumplirse en ningún caso.
 6. Las personas, filiaciones y parejas de un árbol pertenecen todas a ese árbol.
 7. Solo propietario y editor modifican. El lector solo consulta.
 8. Corregir un parentesco al revés es un caso de uso propio, `invertirFiliacion`, y es atómico: borra y crea en una sola operación y revalida los ciclos.
