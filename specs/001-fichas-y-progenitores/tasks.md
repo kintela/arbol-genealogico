@@ -129,7 +129,7 @@ Lo que T1, T4 y T9 dicen del aviso de RF-13 queda sustituido por estas tareas. V
   6. En Ana, quitar a Eva: vuelve la acción de añadir.
   7. Reiniciar el servidor: la lista está vacía.
   - Hecho cuando: el usuario da la implementación por validada.
-- [ ] V3 — Comprobación en la preview de Vercel, antes del merge a `main` (riesgo R1): crear una ficha, abrirla, recargarla y volver a la lista, al menos cinco veces.
+- [x] V3 — Comprobación en la preview de Vercel, antes del merge a `main` (riesgo R1): crear una ficha, abrirla, recargarla y volver a la lista, al menos cinco veces.
   - Hecho cuando: las fichas recién creadas se ven en todas las pantallas. Si no, se para y se informa al usuario.
 - [x] V4 — Documentación: estado de `spec.md`, `plan.md` y `tasks.md`, y `MEMORY.md`.
   - Hecho cuando: describen lo que hay publicado.
@@ -139,6 +139,7 @@ Lo que T1, T4 y T9 dicen del aviso de RF-13 queda sustituido por estas tareas. V
 - Tests de las Server Actions con la composición y la memoria reales (`actions-con-memoria.node.test.ts`).
 - Prueba visual del formulario con `caret: "initial"`: la captura de Playwright provocaba a veces un aviso de hidratación.
 - Resultado final: 374 tests, cobertura 97,9 %, mutation 98,64 %, E2E 14/14 tres veces y `snyk code test` sin hallazgos.
+- V3 (preview de Vercel, 2026-12-29): cinco fichas ficticias creadas, abiertas, recargadas y visibles en la lista. No descarta que varias instancias muestren datos distintos con más tráfico.
 
 ## Dependencias fuera del repositorio
 - Ninguna de Supabase ni variables de entorno nuevas.
