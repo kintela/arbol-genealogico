@@ -1,10 +1,10 @@
 "use client";
 
-import { Component, type ErrorInfo, type ReactNode } from "react";
+import { Component, startTransition, type ErrorInfo, type ReactNode } from "react";
 import { reportError } from "@/shared/observability/report";
 import { ErrorFallback } from "./ErrorFallback";
 
-type Props = { feature: string; children: ReactNode; fallback?: ReactNode };
+type Props = { feature: string; children: ReactNode; fallback?: ReactNode; onRetry?: () => void };
 type State = { error: Error | null; eventId?: string };
 
 /**
@@ -23,7 +23,17 @@ export class FeatureBoundary extends Component<Props, State> {
     this.setState({ eventId });
   }
 
-  private readonly reset = () => this.setState({ error: null, eventId: undefined });
+  private readonly clear = () => this.setState({ error: null, eventId: undefined });
+
+  private readonly reset = () => {
+    const { onRetry } = this.props;
+    if (!onRetry) return this.clear();
+    // En la misma transición: la UI de respaldo sigue hasta que llegan los datos nuevos
+    startTransition(() => {
+      onRetry();
+      this.clear();
+    });
+  };
 
   override render() {
     const { error, eventId } = this.state;
