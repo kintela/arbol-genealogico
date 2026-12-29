@@ -1,5 +1,5 @@
 import { screen } from "@testing-library/react";
-import { useState } from "react";
+import { Suspense, use, useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ErrorFallback } from "@/shared/components/ErrorFallback";
 import { FeatureBoundary } from "@/shared/components/FeatureBoundary";
@@ -45,6 +45,36 @@ describe("FeatureBoundary", () => {
     shouldFail = false;
     await user.click(screen.getByRole("button", { name: "Reintentar" }));
     expect(screen.getByText("Carrito con 2 productos")).toBeInTheDocument();
+  });
+
+  it("al reintentar ejecuta onRetry antes de volver a pintar", async () => {
+    const onRetry = vi.fn(() => {
+      shouldFail = false;
+    });
+    const { user } = renderWithProviders(<FeatureBoundary feature="cart" onRetry={onRetry}><Cart /></FeatureBoundary>);
+    await user.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(onRetry).toHaveBeenCalledOnce();
+    expect(screen.getByText("Carrito con 2 productos")).toBeInTheDocument();
+  });
+
+  it("mantiene la UI de respaldo mientras llegan los datos nuevos (misma transición)", async () => {
+    const pendiente = new Promise<never>(() => {});
+    function Datos({ reintentado }: { reintentado: boolean }) {
+      if (reintentado) use(pendiente);
+      return <Cart />;
+    }
+    function Pagina() {
+      const [reintentado, setReintentado] = useState(false);
+      return (
+        <Suspense fallback={<p>Cargando</p>}>
+          <FeatureBoundary feature="cart" onRetry={() => setReintentado(true)}><Datos reintentado={reintentado} /></FeatureBoundary>
+        </Suspense>
+      );
+    }
+    const { user } = renderWithProviders(<Pagina />);
+    await user.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(screen.queryByText("Cargando")).not.toBeInTheDocument();
+    expect(screen.getByRole("alert")).toBeInTheDocument();
   });
 
   it("acepta una UI de respaldo propia", () => {

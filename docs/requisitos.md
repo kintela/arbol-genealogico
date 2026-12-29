@@ -94,7 +94,7 @@ Prioridad MoSCoW: M = Must, S = Should, C = Could, W = Won't (por ahora). Los id
 **HU-05 (M).** Como Editor, quiero definir progenitores de una persona, para construir el árbol.
 - DADO una persona con 2 progenitores, CUANDO añado un tercero, ENTONCES se rechaza.
 - DADO A ascendiente de B, CUANDO intento hacer a A hijo de B, ENTONCES se rechaza por ciclo (en TS y en Postgres).
-- DADO un progenitor nacido después del hijo, CUANDO guardo, ENTONCES se guarda con un aviso.
+- DADO un progenitor que no puede ser al menos 12 años mayor que el hijo, CUANDO guardo el vínculo o una fecha de nacimiento, ENTONCES se rechaza y no se guarda nada.
 
 **HU-06 (M).** Como Editor, quiero registrar parejas, para reflejar uniones.
 - DADO la pareja (A,B), CUANDO registro (B,A), ENTONCES se trata como la misma pareja.
@@ -178,8 +178,10 @@ Todo cambio funcional relevante (§4.1 de `docs/constitution.md`) parte de una H
 - Importar GEDCOM (HU-15, Won't por ahora).
 - Varios árboles propios por cuenta (hoy limitado a 1, D8).
 - Exportar el árbol a PDF
+- Distinguir entre padres biológicos y adoptivos
 
 ### Registro de cambios
 
 - 2026-12-28: primera versión; alcance multi-familia; límite de 1 árbol propio por cuenta (D8); dudas D1 a D10 decididas.
 - 2026-12-28: se retiran HU-03 (Passkey) y HU-16 (email en cada inicio de sesión); sus números no se reutilizan.
+- 2026-12-29: HU-05 pasa de avisar a rechazar cuando el progenitor no puede ser al menos 12 años mayor que el hijo (issue #13).
