@@ -3,11 +3,12 @@ import type { Arbol } from "@/features/arbol/domain/arbol";
 import { editarFicha } from "@/features/arbol/domain/edicion";
 import type { FechaParcial } from "@/features/arbol/domain/fecha-parcial";
 import type { EntradaPersona, Persona } from "@/features/arbol/domain/persona";
+import { idDe } from "../../../../utils/persona-id";
 
 const HOY = "2026-12-28" as FechaParcial;
 
 function persona(id: string, nombre: string, nacimiento: string | null): Persona {
-  return { id, nombre, apellidos: "", nacimiento: nacimiento as FechaParcial | null, defuncion: null };
+  return { id: idDe(id), nombre, apellidos: "", nacimiento: nacimiento as FechaParcial | null, defuncion: null };
 }
 
 function entrada(campos: Partial<EntradaPersona>): EntradaPersona {
@@ -16,11 +17,11 @@ function entrada(campos: Partial<EntradaPersona>): EntradaPersona {
 
 describe("editarFicha", () => {
   it("guarda los cambios válidos y conserva los vínculos", () => {
-    const filiaciones = [{ hijoId: "ana", progenitorId: "luis" }];
+    const filiaciones = [{ hijoId: idDe("ana"), progenitorId: idDe("luis") }];
     const luis = persona("luis", "Luis", "1840");
     const arbol: Arbol = { personas: [luis, persona("ana", "Ana", "1867")], filiaciones };
 
-    const cambio = editarFicha(arbol, "ana", { entrada: entrada({ nombre: "Anna", nacimiento: "1867" }), hoy: HOY });
+    const cambio = editarFicha(arbol, idDe("ana"), { entrada: entrada({ nombre: "Anna", nacimiento: "1867" }), hoy: HOY });
 
     expect(cambio).toEqual({ arbol: { personas: [luis, persona("ana", "Anna", "1867")], filiaciones }, resultado: { ok: true } });
   });
@@ -30,7 +31,7 @@ describe("editarFicha: ficha inexistente", () => {
   it("informa de que no está disponible y devuelve el mismo árbol", () => {
     const arbol: Arbol = { personas: [], filiaciones: [] };
 
-    const cambio = editarFicha(arbol, "ana", { entrada: entrada({}), hoy: HOY });
+    const cambio = editarFicha(arbol, idDe("ana"), { entrada: entrada({}), hoy: HOY });
 
     expect(cambio.resultado).toEqual({ ok: false, motivo: "ficha_no_disponible" });
     expect(cambio.arbol).toBe(arbol);
@@ -45,7 +46,7 @@ function conNombres(id: string, nombre: string, apellidos: string, nacimiento: s
 function familia(deLuis: string | null, deAna: string, ...otras: Persona[]): Arbol {
   return {
     personas: [conNombres("luis", "Luis", "Robles Mar", deLuis), conNombres("ana", "Ana", "Robles Vega", deAna), ...otras],
-    filiaciones: [{ hijoId: "ana", progenitorId: "luis" }],
+    filiaciones: [{ hijoId: idDe("ana"), progenitorId: idDe("luis") }],
   };
 }
 
@@ -56,8 +57,8 @@ function rechazo(vinculo: object, errores: object = {}) {
   return { ok: false, motivo: "datos_no_validos", errores, vinculo };
 }
 
-function editar(arbol: Arbol, id: string, campos: Partial<EntradaPersona>) {
-  return editarFicha(arbol, id, { entrada: entrada(campos), hoy: HOY });
+function editar(arbol: Arbol, nombre: string, campos: Partial<EntradaPersona>) {
+  return editarFicha(arbol, idDe(nombre), { entrada: entrada(campos), hoy: HOY });
 }
 
 describe("editarFicha: 12 años de diferencia (RF-35)", () => {
@@ -89,7 +90,7 @@ describe("editarFicha: 12 años de diferencia (RF-35)", () => {
   it("nombra antes al progenitor que al hijo", () => {
     const eva = conNombres("eva", "Eva", "", "1890");
     const arbol = familia("1840", "1867", eva);
-    const conEva = { ...arbol, filiaciones: [...arbol.filiaciones, { hijoId: "eva", progenitorId: "ana" }] };
+    const conEva = { ...arbol, filiaciones: [...arbol.filiaciones, { hijoId: idDe("eva"), progenitorId: idDe("ana") }] };
 
     expect(editar(conEva, "ana", { nacimiento: "1845" }).resultado).toEqual(rechazo({ progenitor: LUIS, hijo: ANA }));
   });
@@ -99,7 +100,7 @@ describe("editarFicha: 12 años de diferencia (RF-35)", () => {
     const alvarez = conNombres("otra", "Ana", "Álvarez Gil", "1867");
     const arbol: Arbol = {
       personas: [conNombres("luis", "Luis", "Robles Mar", "1840"), eva, alvarez],
-      filiaciones: [{ hijoId: "eva", progenitorId: "luis" }, { hijoId: "otra", progenitorId: "luis" }],
+      filiaciones: [{ hijoId: idDe("eva"), progenitorId: idDe("luis") }, { hijoId: idDe("otra"), progenitorId: idDe("luis") }],
     };
 
     expect(editar(arbol, "luis", { nacimiento: "1900" }).resultado).toEqual(
@@ -135,5 +136,16 @@ describe("editarFicha: 12 años y defunción", () => {
     const arbol = familia("1840", "1867");
 
     expect(editar(arbol, "luis", { nacimiento: "1900" }).arbol).toBe(arbol);
+  });
+});
+
+describe("editarFicha sobre una ficha que no existe (RF-42 de la spec 002)", () => {
+  it.each([idDe("nadie"), null])("con datos no válidos dice antes que la ficha no está disponible (%s)", (id) => {
+    const arbol = { personas: [], filiaciones: [] };
+    const entrada = { nombre: "", apellidos: "", nacimiento: "ayer", defuncion: "" };
+
+    const { resultado } = editarFicha(arbol, id, { entrada, hoy: "2026-12-28" as FechaParcial });
+
+    expect(resultado).toEqual({ ok: false, motivo: "ficha_no_disponible" });
   });
 });

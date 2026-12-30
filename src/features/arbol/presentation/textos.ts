@@ -1,7 +1,9 @@
 import type { MotivoAlta } from "../application/anadir-progenitor";
+import type { Rol } from "../domain/acceso";
 import { MAX_PERSONAS } from "../domain/arbol";
 import { anioDe, type FechaParcial } from "../domain/fecha-parcial";
 import { EDAD_MINIMA_PROGENITOR, MAX_PROGENITORES } from "../domain/filiacion";
+import type { ErrorNombreArbol } from "../domain/nombre-arbol";
 import type { ErroresPersona, Persona } from "../domain/persona";
 
 const MESES = [
@@ -54,11 +56,14 @@ export function mensajesDeErrores(errores: ErroresPersona): Partial<Record<Campo
   );
 }
 
-export type MotivoConTexto = MotivoAlta | "limite_de_fichas";
+export type MotivoConTexto = MotivoAlta | "limite_de_fichas" | "sin_permiso";
+
+export const ARBOL_NO_DISPONIBLE = "Este árbol no está disponible.";
 
 const MENSAJES_DE_RECHAZO: Record<Exclude<MotivoConTexto, "progenitor_no_disponible" | "edad_minima">, string> = {
   limite_de_fichas: `El árbol ya tiene ${MAX_PERSONAS} fichas, que es el límite. No se pueden crear más.`,
   ficha_no_disponible: "Esta ficha ya no está disponible.",
+  sin_permiso: "Tu rol en este árbol solo permite consultar.",
   uno_mismo: "Una persona no puede ser su propio progenitor.",
   vinculo_repetido: "Esa persona ya consta como progenitor.",
   maximo_progenitores: `Ya tiene ${MAX_PROGENITORES} progenitores. Quita uno antes de añadir otro.`,
@@ -90,4 +95,18 @@ export function nombreCompleto({ nombre, apellidos }: Pick<Persona, "nombre" | "
 /** El nombre con los años que se conozcan, como en la lista (RF-6, RF-28). */
 export function nombreConAnios(persona: Persona): string {
   return [nombreCompleto(persona), formatearAnios(persona)].filter(Boolean).join(" ");
+}
+
+export const NOMBRES_DE_ROL: Record<Rol, string> = { propietario: "Propietario", editor: "Editor", lector: "Lector" };
+
+export const MENSAJES_DE_NOMBRE_DE_ARBOL: Record<ErrorNombreArbol, string> = {
+  obligatorio: "El nombre del árbol es obligatorio.",
+  demasiado_largo: "El nombre no puede superar los 100 caracteres.",
+};
+
+export const SOLO_EL_PROPIETARIO = "Solo el Propietario puede cambiar el nombre del árbol.";
+
+export function mensajeDeLimiteDeArboles(limite: number): string {
+  const arboles = limite === 1 ? "árbol propio" : "árboles propios";
+  return `Ya tienes ${limite} ${arboles}, que es el máximo por cuenta.`;
 }

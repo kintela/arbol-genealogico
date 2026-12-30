@@ -13,8 +13,8 @@ const ETIQUETAS = {
 export class FormularioPersonaPage {
   constructor(private readonly page: Page) {}
 
-  async open() {
-    await this.page.goto("/personas/nueva");
+  async open(rutaDelArbol: string) {
+    await this.page.goto(`${rutaDelArbol}/personas/nueva`);
     await expect(this.page.getByRole("heading", { name: "Nueva ficha" })).toBeVisible();
   }
 

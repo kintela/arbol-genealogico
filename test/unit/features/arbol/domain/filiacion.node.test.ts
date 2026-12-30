@@ -1,17 +1,19 @@
 import { describe, expect, it } from "vitest";
 import type { Arbol, Filiacion } from "@/features/arbol/domain/arbol";
 import type { FechaParcial } from "@/features/arbol/domain/fecha-parcial";
-import { anadirProgenitor, primerVinculoIncompatible, quitarProgenitor } from "@/features/arbol/domain/filiacion";
+import { anadirProgenitor, primerVinculoIncompatible, quitarProgenitor, vinculoNombrado } from "@/features/arbol/domain/filiacion";
 import type { Persona } from "@/features/arbol/domain/persona";
+import { idDe } from "../../../../utils/persona-id";
+import { arbolDe } from "../application/datos";
 
 function persona(id: string): Persona {
-  return { id, nombre: id, apellidos: "", nacimiento: null, defuncion: null };
+  return { id: idDe(id), nombre: id, apellidos: "", nacimiento: null, defuncion: null };
 }
 
 const PERSONAS = ["ana", "luis", "eva", "juan"].map((id) => persona(id));
 
 function vinculo(hijoId: string, progenitorId: string): Filiacion {
-  return { hijoId, progenitorId };
+  return { hijoId: idDe(hijoId), progenitorId: idDe(progenitorId) };
 }
 
 function arbolCon(...filiaciones: Filiacion[]): Arbol {
@@ -202,7 +204,7 @@ describe("quitarProgenitor", () => {
 
 describe("primerVinculoIncompatible", () => {
   function ficha(id: string, nombre: string, apellidos: string, nacimiento: string | null): Persona {
-    return { id, nombre, apellidos, nacimiento: nacimiento as FechaParcial | null, defuncion: null };
+    return { id: idDe(id), nombre, apellidos, nacimiento: nacimiento as FechaParcial | null, defuncion: null };
   }
 
   const fecha = (texto: string) => texto as FechaParcial;
@@ -214,26 +216,26 @@ describe("primerVinculoIncompatible", () => {
   it("no encuentra ninguno si todos cumplen la regla", () => {
     const arbol = { personas: [LUIS, ANA], filiaciones: [vinculo("ana", "luis")] };
 
-    expect(primerVinculoIncompatible(arbol, "ana", fecha("1852"))).toBeUndefined();
+    expect(primerVinculoIncompatible(arbol, idDe("ana"), fecha("1852"))).toBeUndefined();
   });
 
   it("nombra al progenitor y al hijo cuando el que se edita es el progenitor", () => {
     const arbol = { personas: [LUIS, ANA], filiaciones: [vinculo("ana", "luis")] };
 
-    expect(primerVinculoIncompatible(arbol, "luis", fecha("1900"))).toEqual({ progenitor: NOMBRE_LUIS, hijo: NOMBRE_ANA });
+    expect(primerVinculoIncompatible(arbol, idDe("luis"), fecha("1900"))).toEqual({ progenitor: NOMBRE_LUIS, hijo: NOMBRE_ANA });
   });
 
   it("nombra al progenitor cuando el que se edita es el hijo", () => {
     const arbol = { personas: [LUIS, ANA], filiaciones: [vinculo("ana", "luis")] };
 
-    expect(primerVinculoIncompatible(arbol, "ana", fecha("1851"))).toEqual({ progenitor: NOMBRE_LUIS, hijo: NOMBRE_ANA });
+    expect(primerVinculoIncompatible(arbol, idDe("ana"), fecha("1851"))).toEqual({ progenitor: NOMBRE_LUIS, hijo: NOMBRE_ANA });
   });
 
   it("nombra antes a los progenitores que a los hijos", () => {
     const eva = ficha("eva", "Eva", "Robles", "1850");
     const arbol = { personas: [LUIS, ANA, eva], filiaciones: [vinculo("eva", "ana"), vinculo("ana", "luis")] };
 
-    expect(primerVinculoIncompatible(arbol, "ana", fecha("1845"))).toEqual({ progenitor: NOMBRE_LUIS, hijo: NOMBRE_ANA });
+    expect(primerVinculoIncompatible(arbol, idDe("ana"), fecha("1845"))).toEqual({ progenitor: NOMBRE_LUIS, hijo: NOMBRE_ANA });
   });
 
   it("entre varios hijos nombra al primero según el orden de la lista", () => {
@@ -241,7 +243,7 @@ describe("primerVinculoIncompatible", () => {
     const ana = ficha("ana", "Ana", "Álvarez Gil", "1867");
     const arbol = { personas: [LUIS, eva, ana], filiaciones: [vinculo("eva", "luis"), vinculo("ana", "luis")] };
 
-    expect(primerVinculoIncompatible(arbol, "luis", fecha("1900"))?.hijo).toEqual({ nombre: "Ana", apellidos: "Álvarez Gil" });
+    expect(primerVinculoIncompatible(arbol, idDe("luis"), fecha("1900"))?.hijo).toEqual({ nombre: "Ana", apellidos: "Álvarez Gil" });
   });
 
   it("entre progenitores homónimos nombra al creado antes, aunque se vinculara después", () => {
@@ -249,18 +251,36 @@ describe("primerVinculoIncompatible", () => {
     const segundo = ficha("luis-2", "LUIS", "Robles Mar", "1840");
     const arbol = { personas: [primero, segundo, ANA], filiaciones: [vinculo("ana", "luis-2"), vinculo("ana", "luis-1")] };
 
-    expect(primerVinculoIncompatible(arbol, "ana", fecha("1851"))?.progenitor).toEqual(NOMBRE_LUIS);
+    expect(primerVinculoIncompatible(arbol, idDe("ana"), fecha("1851"))?.progenitor).toEqual(NOMBRE_LUIS);
   });
 
   it("no encuentra ninguno si se borra el nacimiento", () => {
     const arbol = { personas: [LUIS, ANA], filiaciones: [vinculo("ana", "luis")] };
 
-    expect(primerVinculoIncompatible(arbol, "luis", null)).toBeUndefined();
+    expect(primerVinculoIncompatible(arbol, idDe("luis"), null)).toBeUndefined();
   });
 
   it("no encuentra ninguno si la ficha no existe", () => {
     const arbol = { personas: [LUIS, ANA], filiaciones: [vinculo("ana", "luis")] };
 
-    expect(primerVinculoIncompatible(arbol, "nadie", fecha("1900"))).toBeUndefined();
+    expect(primerVinculoIncompatible(arbol, idDe("nadie"), fecha("1900"))).toBeUndefined();
+  });
+});
+
+describe("vinculoNombrado", () => {
+  const arbol = arbolDe(["ana", "luis"]);
+
+  it("da los nombres de los dos", () => {
+    expect(vinculoNombrado(arbol, { hijoId: idDe("ana"), progenitorId: idDe("luis") })).toEqual({
+      progenitor: { nombre: "luis", apellidos: "" },
+      hijo: { nombre: "ana", apellidos: "" },
+    });
+  });
+
+  it.each([
+    { hijoId: idDe("nadie"), progenitorId: idDe("luis") },
+    { hijoId: idDe("ana"), progenitorId: idDe("nadie") },
+  ])("sin uno de los dos no hay vínculo que nombrar", (filiacion) => {
+    expect(vinculoNombrado(arbol, filiacion)).toBeUndefined();
   });
 });

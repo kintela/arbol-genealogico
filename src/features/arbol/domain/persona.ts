@@ -1,4 +1,6 @@
+import { contarCaracteres } from "@/shared/utils/texto";
 import { esFechaParcial, esSeguroAnterior, type FechaParcial } from "./fecha-parcial";
+import type { PersonaId } from "./persona-id";
 
 /**
  * lo que llega del formulario, todo string sin validar.
@@ -16,7 +18,7 @@ const MAX_CARACTERES = 100;
  * la persona ya válida.
  */
 export type Persona = {
-  readonly id: string;
+  readonly id: PersonaId;
   readonly nombre: string;
   readonly apellidos: string;
   readonly nacimiento: FechaParcial | null;
@@ -43,11 +45,11 @@ export type ResultadoValidacion =
 
 function errorDeNombre(nombre: string): ErroresPersona["nombre"] {
   if (!nombre) return "obligatorio";
-  return nombre.length > MAX_CARACTERES ? "demasiado_largo" : undefined;
+  return contarCaracteres(nombre) > MAX_CARACTERES ? "demasiado_largo" : undefined;
 }
 
 function errorDeApellidos(apellidos: string): ErroresPersona["apellidos"] {
-  return apellidos.length > MAX_CARACTERES ? "demasiado_largo" : undefined;
+  return contarCaracteres(apellidos) > MAX_CARACTERES ? "demasiado_largo" : undefined;
 }
 
 function leerFecha(texto: string, hoy: FechaParcial): { fecha: FechaParcial | null; error?: ErrorFecha } {

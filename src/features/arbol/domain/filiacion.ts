@@ -1,10 +1,11 @@
 // Añade y quita progenitores (padres) de una persona y rechaza los parentescos imposibles. 
 // Una Filiacion es solo una pareja de ids: "este hijo tiene este progenitor".
 // Rechaza uno mismo, el vínculo repetido, el tercero, los ciclos y menos de 12 años de diferencia, y da un solo motivo en ese orden.
-import type { Arbol, Cambio, Filiacion, Resultado } from "./arbol";
+import type { Arbol, Cambio, Filiacion, FiliacionPedida, Resultado } from "./arbol";
 import { primerDiaTrasAnios, ultimoDia, type FechaParcial } from "./fecha-parcial";
 import { ordenarPersonas } from "./orden";
 import type { Persona } from "./persona";
+import type { PersonaId } from "./persona-id";
 
 export type MotivoRechazo = "ficha_no_disponible" | "uno_mismo" | "vinculo_repetido" | "maximo_progenitores" | "ciclo" | "edad_minima";
 
@@ -12,15 +13,15 @@ export const MAX_PROGENITORES = 2;
 export const EDAD_MINIMA_PROGENITOR = 12;
 
 //¿hay una persona con ese id en el árbol?
-function existe(arbol: Arbol, id: string): boolean {
+function existe(arbol: Arbol, id: PersonaId | null): boolean {
   return arbol.personas.some((persona) => persona.id === id);
 }
 
-function idsDeProgenitores(arbol: Arbol, hijoId: string): readonly string[] {
+function idsDeProgenitores(arbol: Arbol, hijoId: PersonaId): readonly PersonaId[] {
   return arbol.filiaciones.filter((f) => f.hijoId === hijoId).map((f) => f.progenitorId);
 }
 
-export function progenitoresDe(arbol: Arbol, hijoId: string): readonly Persona[] {
+export function progenitoresDe(arbol: Arbol, hijoId: PersonaId): readonly Persona[] {
   return idsDeProgenitores(arbol, hijoId).flatMap((id) => arbol.personas.filter((persona) => persona.id === id));
 }
 
@@ -41,7 +42,7 @@ function cumpleEdadMinima(progenitor: FechaParcial | null | undefined, hijo: Fec
 }
 
 function puedeSerProgenitor(arbol: Arbol, { hijoId, progenitorId }: Filiacion): boolean {
-  const nacimientoDe = (id: string) => arbol.personas.find((persona) => persona.id === id)?.nacimiento;
+  const nacimientoDe = (id: PersonaId) => arbol.personas.find((persona) => persona.id === id)?.nacimiento;
   return cumpleEdadMinima(nacimientoDe(progenitorId), nacimientoDe(hijoId));
 }
 
@@ -66,19 +67,26 @@ function soloNombre({ nombre, apellidos }: Persona) {
   return { nombre, apellidos };
 }
 
-export function primerVinculoIncompatible(arbol: Arbol, id: string, nacimiento: FechaParcial | null) {
+/** Los nombres de un vínculo, para explicar el rechazo por los 12 años. */
+export function vinculoNombrado(arbol: Arbol, { hijoId, progenitorId }: Filiacion) {
+  const progenitor = arbol.personas.find((persona) => persona.id === progenitorId);
+  const hijo = arbol.personas.find((persona) => persona.id === hijoId);
+  return progenitor && hijo ? { progenitor: soloNombre(progenitor), hijo: soloNombre(hijo) } : undefined;
+}
+
+export function primerVinculoIncompatible(arbol: Arbol, id: PersonaId | null, nacimiento: FechaParcial | null) {
   const editada = arbol.personas.find((persona) => persona.id === id);
   if (!editada) return undefined;
-  const ids = idsDeProgenitores(arbol, id);
+  const ids = idsDeProgenitores(arbol, editada.id);
   const progenitores = arbol.personas.filter((persona) => ids.includes(persona.id));
   const progenitor = ordenarPersonas(progenitores).find((persona) => !cumpleEdadMinima(persona.nacimiento, nacimiento));
   if (progenitor) return { progenitor: soloNombre(progenitor), hijo: soloNombre(editada) };
-  const hijos = arbol.personas.filter((persona) => idsDeProgenitores(arbol, persona.id).includes(id));
+  const hijos = arbol.personas.filter((persona) => idsDeProgenitores(arbol, persona.id).includes(editada.id));
   const hijo = ordenarPersonas(hijos).find((persona) => !cumpleEdadMinima(nacimiento, persona.nacimiento));
   return hijo && { progenitor: soloNombre(editada), hijo: soloNombre(hijo) };
 }
 
-export function quitarProgenitor(arbol: Arbol, { hijoId, progenitorId }: Filiacion): Cambio<Resultado<"ficha_no_disponible">> {
+export function quitarProgenitor(arbol: Arbol, { hijoId, progenitorId }: FiliacionPedida): Cambio<Resultado<"ficha_no_disponible">> {
   if (!existe(arbol, hijoId)) return { arbol, resultado: { ok: false, motivo: "ficha_no_disponible" } };
   const filiaciones = arbol.filiaciones.filter((f) => f.hijoId !== hijoId || f.progenitorId !== progenitorId);
   const sinCambios = filiaciones.length === arbol.filiaciones.length;

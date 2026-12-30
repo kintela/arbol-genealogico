@@ -31,6 +31,12 @@ describe("validarPersona: nombre y apellidos", () => {
   it.each(["nombre", "apellidos"] as const)("rechaza 101 caracteres en %s", (campo) => {
     expect(validar({ [campo]: "a".repeat(101) })).toEqual({ ok: false, errores: { [campo]: "demasiado_largo" } });
   });
+
+  // RF-52: un emoji simple cuenta 1, aunque en JavaScript ocupe 2 unidades
+  it.each(["nombre", "apellidos"] as const)("cuenta puntos de código en %s: 100 emojis caben y 101 no", (campo) => {
+    expect(validar({ [campo]: "🌳".repeat(100) }).ok).toBe(true);
+    expect(validar({ [campo]: "🌳".repeat(101) })).toEqual({ ok: false, errores: { [campo]: "demasiado_largo" } });
+  });
 });
 
 describe("validarPersona: fechas", () => {

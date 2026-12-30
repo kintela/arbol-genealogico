@@ -3,13 +3,18 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { trail } from "@/shared/observability/track";
+import type { ArbolId } from "../domain/arbol-id";
 import type { Persona } from "../domain/persona";
+import type { PersonaId } from "../domain/persona-id";
 import { quitarProgenitorAction } from "./actions";
-import { FichaNoDisponible } from "./FichaNoDisponible";
-import { useEnvio } from "./hooks/useEnvio";
-import { nombreCompleto } from "./textos";
+import { SesionCerrada } from "./SesionCerrada";
+import { sustitutoDelFormulario } from "./sustituto";
+import { useEnvio } from "@/shared/hooks/useEnvio";
+import { mensajeDeRechazo, nombreCompleto } from "./textos";
 
-type Props = { hijoId: string; progenitor: Persona };
+type Props = { arbolId: ArbolId; hijoId: PersonaId; progenitor: Persona };
+
+type Rechazo = Extract<Awaited<ReturnType<typeof quitarProgenitorAction>>, { ok: false }>["motivo"];
 
 export function QuitarProgenitor(props: Props) {
   // Cada visita nueva a la ficha empieza de cero: sin el fallo de la anterior
@@ -17,19 +22,21 @@ export function QuitarProgenitor(props: Props) {
   return <Control key={bfcacheId} {...props} />;
 }
 
-function Control({ hijoId, progenitor }: Props) {
-  const { enCurso, fallo, enviar } = useEnvio();
-  const [fichaPerdida, setFichaPerdida] = useState(false);
+function Control({ arbolId, hijoId, progenitor }: Props) {
+  const { enCurso, fallo, enviar } = useEnvio("arbol");
+  const [rechazo, setRechazo] = useState<Rechazo>();
 
   function quitar() {
+    setRechazo(undefined);
     enviar(async () => {
       trail("arbol", "Quitar progenitor");
-      const resultado = await quitarProgenitorAction(hijoId, progenitor.id);
-      if (!resultado.ok) setFichaPerdida(true);
+      const resultado = await quitarProgenitorAction(arbolId, hijoId, progenitor.id);
+      if (!resultado.ok) setRechazo(resultado.motivo);
     });
   }
 
-  if (fichaPerdida) return <FichaNoDisponible />;
+  const sustituto = sustitutoDelFormulario(rechazo, arbolId);
+  if (sustituto) return sustituto;
 
   return (
     <div className="flex flex-col items-start gap-2">
@@ -42,6 +49,8 @@ function Control({ hijoId, progenitor }: Props) {
         Quitar a {nombreCompleto(progenitor)}
       </button>
       <p role="status">{enCurso && "Quitando el progenitor…"}</p>
+      {rechazo === "sin_sesion" && <SesionCerrada />}
+      {rechazo === "sin_permiso" && <p role="alert">{mensajeDeRechazo(rechazo)}</p>}
       {fallo && (
         <>
           <p role="alert">No se ha podido confirmar que se haya quitado. Comprueba tu conexión.</p>

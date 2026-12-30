@@ -3,13 +3,15 @@
 import { useRouter } from "next/navigation";
 import { useId, useState, type FormEvent } from "react";
 import { trail } from "@/shared/observability/track";
+import type { ArbolId } from "../domain/arbol-id";
 import type { Persona } from "../domain/persona";
 import { anadirProgenitorAction } from "./actions";
-import { FichaNoDisponible } from "./FichaNoDisponible";
-import { useEnvio } from "./hooks/useEnvio";
+import { SesionCerrada } from "./SesionCerrada";
+import { sustitutoDelFormulario } from "./sustituto";
+import { useEnvio } from "@/shared/hooks/useEnvio";
 import { mensajeDeRechazo, nombreCompleto, nombreConAnios, type MotivoConTexto } from "./textos";
 
-type Props = { hijo: Persona; candidatos: readonly Persona[] };
+type Props = { arbolId: ArbolId; hijo: Persona; candidatos: readonly Persona[] };
 
 export function AnadirProgenitor(props: Props) {
   // Cada visita nueva a la ficha empieza de cero: sin mensajes, fallos ni selección de la anterior
@@ -17,11 +19,11 @@ export function AnadirProgenitor(props: Props) {
   return <Formulario key={bfcacheId} {...props} />;
 }
 
-function Formulario({ hijo, candidatos }: Props) {
+function Formulario({ arbolId, hijo, candidatos }: Props) {
   const id = useId();
   const idRechazo = `${id}rechazo`;
-  const { enCurso, fallo, enviar } = useEnvio();
-  const [rechazo, setRechazo] = useState<{ motivo: MotivoConTexto; progenitor?: string }>();
+  const { enCurso, fallo, enviar } = useEnvio("arbol");
+  const [rechazo, setRechazo] = useState<{ motivo: MotivoConTexto | "sin_sesion" | "arbol_no_disponible"; progenitor?: string }>();
 
   function alEnviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
@@ -30,16 +32,21 @@ function Formulario({ hijo, candidatos }: Props) {
     setRechazo(undefined);
     enviar(async () => {
       trail("arbol", "Añadir progenitor");
-      const resultado = await anadirProgenitorAction(hijo.id, datos);
+      const resultado = await anadirProgenitorAction(arbolId, hijo.id, datos);
       if (!resultado.ok) setRechazo({ motivo: resultado.motivo, progenitor: elegido && nombreCompleto(elegido) });
     });
   }
 
-  if (rechazo?.motivo === "ficha_no_disponible") return <FichaNoDisponible />;
-  const mensaje = rechazo && mensajeDeRechazo(rechazo.motivo, rechazo.progenitor, nombreCompleto(hijo));
+  const sustituto = sustitutoDelFormulario(rechazo?.motivo, arbolId);
+  if (sustituto) return sustituto;
+  const sinSesion = rechazo?.motivo === "sin_sesion";
+  const mensaje =
+    rechazo && rechazo.motivo !== "sin_sesion" && rechazo.motivo !== "arbol_no_disponible"
+      ? mensajeDeRechazo(rechazo.motivo, rechazo.progenitor, nombreCompleto(hijo))
+      : undefined;
 
   return (
-    <form onSubmit={alEnviar} className="flex w-full max-w-md flex-col items-start gap-2">
+    <form method="post" onSubmit={alEnviar} className="flex w-full max-w-md flex-col items-start gap-2">
       <label htmlFor={id}>Progenitor</label>
       <select id={id} name="progenitorId" className="w-full rounded border bg-transparent px-3 py-2">
         {candidatos.map((persona) => (
@@ -48,6 +55,7 @@ function Formulario({ hijo, candidatos }: Props) {
           </option>
         ))}
       </select>
+      {sinSesion && <SesionCerrada />}
       {fallo && (
         <div className="flex flex-col items-start gap-2">
           <p role="alert">No se ha podido confirmar el guardado. Comprueba tu conexión.</p>
