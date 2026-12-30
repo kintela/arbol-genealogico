@@ -59,8 +59,8 @@ interface AddToCartParams { cart: CartItem[]; product: Product; quantity: number
 export function addItemToCart({ cart, product, quantity }: AddToCartParams): CartItem[] { /* … */ }
 ```
 
-### 4. Obsesión por primitivos → helpers y tipos de dominio
-Formatear, validar o comparar el mismo primitivo en varios sitios. Se centraliza en `shared/utils/` y, si tiene reglas, en un tipo (`type Money = { amount: number; currency: "EUR" }`).
+### 4. Obsesión por primitivos → Value Objects y helpers
+Usar un `string` o un `number` para un concepto que tiene significado y reglas. Si cumple alguna señal de `docs/constitution.md`, 5.6, se crea un Value Object (skill `design-patterns`). Si solo se repite el formato para mostrarlo, basta un helper en `shared/utils/`:
 ```ts
 // ✅ src/shared/utils/formatCurrency.ts
 const EUR = new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" });

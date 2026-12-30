@@ -1,49 +1,74 @@
 // Es un adaptador: 
 // la implementación real del puerto ArbolRepository, que guarda el árbol en la memoria del servidor.
+// Desde que las fichas se guardan en Supabase (spec 002) solo la usan los tests.
 
-import type { ArbolRepository } from "../application/ports/arbol-repository";
-import { ARBOL_VACIO, type Arbol } from "../domain/arbol";
+import type { ArbolRepository, Escritura, Escrituras, Rechazo, TipoDeEscritura } from "../application/ports/arbol-repository";
+import type { Rol } from "../domain/acceso";
+import { anadirPersona, editarPersona, type Arbol, type Cambio, type Filiacion, type Resultado } from "../domain/arbol";
+import type { ArbolId } from "../domain/arbol-id";
+import { anadirProgenitor, primerVinculoIncompatible, quitarProgenitor } from "../domain/filiacion";
+import type { Persona } from "../domain/persona";
 
-export type Almacen = { arbol: Arbol };
+/** Un solo árbol, con quien lo está mirando. */
+export type Almacen = { id: ArbolId; sesion: boolean; nombre: string; rol: Rol | null; arbol: Arbol };
 
-/**
- * Hace de constructor
- * 
- * Recibe una caja y devuelve un objeto con los dos métodos de la interfaz.
- * 
- * Si no le pasas ninguna, usa una con el árbol vacío (= { arbol: ARBOL_VACIO } es un valor por defecto).
- */
-export function createInMemoryArbolRepository(almacen: Almacen = { arbol: ARBOL_VACIO }): ArbolRepository {
+/** El vínculo que ya no se podría añadir con los datos de `arbol`. */
+function vinculoIncompatible(arbol: Arbol, personaId: Persona["id"]): Filiacion {
+  return arbol.filiaciones
+    .filter((filiacion) => filiacion.hijoId === personaId || filiacion.progenitorId === personaId)
+    .find((filiacion) => {
+      const sinEl = { ...arbol, filiaciones: arbol.filiaciones.filter((otra) => otra !== filiacion) };
+      const { resultado } = anadirProgenitor(sinEl, filiacion);
+      return !resultado.ok && resultado.motivo === "edad_minima";
+    })!;
+}
+
+/** Aplica un cambio del dominio sobre lo que hay ahora: si ya no cabe, lo rechaza y no guarda. */
+function cambiar<Motivo>(almacen: Almacen, { arbol, resultado }: Cambio<Resultado<Motivo>>): { motivo: Motivo } | null {
+  if (!resultado.ok) return { motivo: resultado.motivo };
+  almacen.arbol = arbol;
+  return null;
+}
+
+function editar(almacen: Almacen, persona: Persona): Rechazo<"editar_persona"> | null {
+  const editado = editarPersona(almacen.arbol, persona);
+  if (editado.resultado.ok && primerVinculoIncompatible(almacen.arbol, persona.id, persona.nacimiento)) {
+    return { motivo: "edad_minima", vinculo: vinculoIncompatible(editado.arbol, persona.id) };
+  }
+  return cambiar(almacen, editado);
+}
+
+const ESCRIBIR: { [T in TipoDeEscritura]: (almacen: Almacen, dato: Escrituras[T]) => Rechazo<T> | null } = {
+  crear_persona: (almacen, persona) => cambiar(almacen, anadirPersona(almacen.arbol, persona)),
+  editar_persona: editar,
+  anadir_filiacion: (almacen, filiacion) => cambiar(almacen, anadirProgenitor(almacen.arbol, filiacion)),
+  quitar_filiacion: (almacen, filiacion) => cambiar(almacen, quitarProgenitor(almacen.arbol, filiacion)),
+  renombrar: (almacen, nombre) => {
+    almacen.nombre = nombre;
+    return null;
+  },
+};
+
+function escribir<T extends TipoDeEscritura>(almacen: Almacen, { tipo, dato }: Escritura<T>): Rechazo<T> | null {
+  return ESCRIBIR[tipo](almacen, dato);
+}
+
+export function createInMemoryArbolRepository(almacen: Almacen): ArbolRepository {
   return {
-    // Devuelve lo que hay en la caja.
-    async leer() {
-      return almacen.arbol;
+    async haySesion() {
+      return almacen.sesion;
     },
-    // Sin ningún await entre leer y escribir: así dos peticiones simultáneas no pueden saltarse las reglas
-    async actualizar(cambio) {
-      const { arbol, resultado } = cambio(almacen.arbol);
-      almacen.arbol = arbol;
-      return resultado;
+    async abrir(arbolId) {
+      if (!almacen.sesion) return "sin_sesion";
+      if (arbolId !== almacen.id) return "arbol_no_disponible";
+      const { nombre, rol, arbol } = almacen;
+      return { nombre, rol, arbol };
+    },
+    // Sin ningún await entre comprobar y escribir: así dos peticiones simultáneas no pueden saltarse las reglas
+    async guardar(_arbolId, escritura) {
+      return escribir(almacen, escritura);
     },
   };
-}
-
-// Solo informa a TypeScript de que esa variable existe.
-// Está ahí porque, en desarrollo, Next vuelve a cargar los ficheros cada vez que guardas. 
-// Con una variable normal perderías el árbol en cada cambio.
-declare global {
-  var almacenDelArbol: Almacen | undefined;
-}
-
-/**
- * El árbol de este proceso. Vive en `globalThis` porque la recarga de desarrollo vuelve a evaluar los módulos
- * y las páginas y las acciones pueden ir en bundles distintos. Solo se guarda el dato, no el repositorio.
- */
-export function almacenCompartido(): Almacen {
-  //globalThis es el objeto global de JavaScript, accesible desde cualquier fichero.
-  // "??""= significa "asigna solo si aún no tiene valor". Es el clásico if (instancia == null) instancia = new ....
-  globalThis.almacenDelArbol ??= { arbol: ARBOL_VACIO };
-  return globalThis.almacenDelArbol;
 }
 
 // Limitación: 

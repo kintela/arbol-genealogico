@@ -116,6 +116,8 @@ La estructura del código está decidida en el ADR 0001. Se propone otro (`docs/
 
 El código nuevo sigue SOLID, DRY, KISS y YAGNI (`docs/constitution.md`, 5.3 y 5.4) y usa patrones **solo cuando hay una señal que los justifique** (skill `design-patterns`): Strategy en vez de `switch` que crecen, Observer/eventos para efectos secundarios desacoplados, Factory para creación compleja, Command para deshacer o auditar, composición en vez de herencia, funciones puras con los efectos en el borde y puertos/adaptadores cuando hay reglas de negocio que aislar de Supabase. Estilo funcional (funciones, objetos tipados y hooks antes que clases). Nada de objetos dios ni de sobreingeniería: un `if/else` simple no necesita un patrón.
 
+**Value Objects:** un concepto con reglas propias (email, precio, rango de fechas, ids que se pueden confundir) no se deja como `string` o `number` suelto. Cuándo: `docs/constitution.md`, 5.6. Cómo: skill `design-patterns`.
+
 ## Convenciones
 
 - TypeScript/TSX, imports ES modules y alias `@/*` para `src/`.

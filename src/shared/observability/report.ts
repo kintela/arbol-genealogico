@@ -10,6 +10,11 @@ export function reportError(error: unknown, { feature, componentStack }: ReportC
   });
 }
 
+const ESPERA_DE_ENVIO_MS = 2_000;
+
+/** En `after()`, el servidor puede congelarse al terminar la tarea: se espera a que salgan los eventos. */
+export const flushReports = (): PromiseLike<boolean> => Sentry.flush(ESPERA_DE_ENVIO_MS);
+
 /** Solo hay feedback donde Sentry está activo (production). */
 export const canAskFeedback = (): boolean => Sentry.getFeedback() !== undefined;
 

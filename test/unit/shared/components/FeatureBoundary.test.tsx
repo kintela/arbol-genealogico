@@ -1,5 +1,6 @@
 import { screen } from "@testing-library/react";
-import { Suspense, use, useState } from "react";
+import { redirect } from "next/navigation";
+import { Component, Suspense, use, useState, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ErrorFallback } from "@/shared/components/ErrorFallback";
 import { FeatureBoundary } from "@/shared/components/FeatureBoundary";
@@ -121,5 +122,32 @@ describe("ErrorFallback", () => {
     const { user } = renderWithProviders(<Harness />);
     await user.click(screen.getByRole("button", { name: "Recargar" }));
     expect(reload).toHaveBeenCalledOnce();
+  });
+});
+
+describe("FeatureBoundary con una redirección de Next", () => {
+  beforeEach(() => vi.spyOn(console, "error").mockImplementation(() => {}));
+
+  it("la deja pasar: no es un fallo de la sección (RF-11)", () => {
+    const Redirige = () => redirect("/entrar");
+    const Arriba = class AtiendeRedirecciones extends Component<{ children: ReactNode }, { destino?: string }> {
+      override state: { destino?: string } = {};
+      static getDerivedStateFromError(error: { digest?: string }) {
+        return { destino: error.digest };
+      }
+      override render() {
+        return this.state.destino ? <p>{this.state.destino}</p> : this.props.children;
+      }
+    };
+
+    renderWithProviders(
+      <Arriba>
+        <FeatureBoundary feature="arbol"><Redirige /></FeatureBoundary>
+      </Arriba>,
+    );
+
+    expect(screen.getByText(/NEXT_REDIRECT.*\/entrar/)).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(reportError).not.toHaveBeenCalled();
   });
 });

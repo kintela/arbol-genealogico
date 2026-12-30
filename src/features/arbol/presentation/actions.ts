@@ -7,16 +7,29 @@
 // Next hace la petición HTTP por ti, sin rutas ni fetch.
 import { revalidatePath } from "next/cache";
 import { trackBusinessMetric } from "@/shared/observability/track";
-import { anadirProgenitor, crearPersona, editarPersona, quitarProgenitor } from "../composition";
+import { leerCampo } from "@/shared/utils/formulario";
+import {
+  anadirProgenitor, crearArbol, crearPersona, editarPersona, quitarProgenitor, renombrarArbol,
+} from "../composition";
 import type { ErroresPersona } from "../domain/persona";
-import { leerCampo, leerEntradaPersona, leerTexto } from "./entrada";
+import { leerEntradaPersona, leerIdDeArbol, leerIdDePersona } from "./entrada";
 
-function contarNoDisponible(paso: "guardar" | "anadir" | "quitar"): void {
-  trackBusinessMetric("arbol.ficha_no_disponible", 1, { paso });
-}
+type Paso = "guardar" | "anadir" | "quitar";
+
+/** Sin sesión, sin permiso o sin árbol son respuestas esperadas: ni se reportan ni se cuentan (plan 002, 3c). */
+const DENEGADOS: ReadonlySet<string> = new Set(["sin_sesion", "arbol_no_disponible", "sin_permiso"]);
 
 function contarRechazo(motivo: string): void {
   trackBusinessMetric("arbol.rechazo", 1, { motivo });
+}
+
+function contarMotivo(motivo: string, paso: Paso): void {
+  if (DENEGADOS.has(motivo)) return;
+  if (motivo === "ficha_no_disponible" || motivo === "progenitor_no_disponible") {
+    trackBusinessMetric("arbol.ficha_no_disponible", 1, { paso });
+  } else {
+    contarRechazo(motivo);
+  }
 }
 
 function contarErrores(errores: ErroresPersona): void {
@@ -24,21 +37,21 @@ function contarErrores(errores: ErroresPersona): void {
 }
 
 //FormData: los campos del formulario, tal como los envía el navegador.
-export async function crearPersonaAction(datos: FormData) {
-  const resultado = await crearPersona(leerEntradaPersona(datos));
+export async function crearPersonaAction(arbolId: string, datos: FormData) {
+  const resultado = await crearPersona(leerIdDeArbol(arbolId), leerEntradaPersona(datos));
   if (resultado.ok) {
-    trackBusinessMetric("arbol.ficha_guardada", 1, { operacion: "crear" });
+    trackBusinessMetric("arbol.ficha_guardada", 1, { operacion: "crear", primera: resultado.primera ? "si" : "no" });
     revalidatePath("/", "layout");//le dice a Next que todas las páginas han quedado anticuadas, para que muestren el cambio.
   } else if (resultado.motivo === "datos_no_validos") {
     contarErrores(resultado.errores);
   } else {
-    contarRechazo(resultado.motivo);
+    contarMotivo(resultado.motivo, "guardar");
   }
   return resultado;
 }
 
-export async function editarPersonaAction(id: string, datos: FormData) {
-  const resultado = await editarPersona(leerTexto(id), leerEntradaPersona(datos));
+export async function editarPersonaAction(arbolId: string, id: string, datos: FormData) {
+  const resultado = await editarPersona(leerIdDeArbol(arbolId), leerIdDePersona(id), leerEntradaPersona(datos));
   if (resultado.ok) {
     trackBusinessMetric("arbol.ficha_guardada", 1, { operacion: "editar" });
     revalidatePath("/", "layout");
@@ -46,27 +59,47 @@ export async function editarPersonaAction(id: string, datos: FormData) {
     contarErrores(resultado.errores);
     if (resultado.vinculo) contarRechazo("nacimiento.edad_minima");
   } else {
-    contarNoDisponible("guardar");
+    contarMotivo(resultado.motivo, "guardar");
   }
   return resultado;
 }
 
-export async function anadirProgenitorAction(hijoId: string, datos: FormData) {
-  const resultado = await anadirProgenitor({ hijoId: leerTexto(hijoId), progenitorId: leerCampo(datos, "progenitorId") });
+export async function anadirProgenitorAction(arbolId: string, hijoId: string, datos: FormData) {
+  const filiacion = { hijoId: leerIdDePersona(hijoId), progenitorId: leerIdDePersona(leerCampo(datos, "progenitorId")) };
+  const resultado = await anadirProgenitor(leerIdDeArbol(arbolId), filiacion);
   if (resultado.ok) {
     trackBusinessMetric("arbol.progenitor_anadido");
     revalidatePath("/", "layout");
-  } else if (resultado.motivo === "ficha_no_disponible" || resultado.motivo === "progenitor_no_disponible") {
-    contarNoDisponible("anadir");
   } else {
+    contarMotivo(resultado.motivo, "anadir");
+  }
+  return resultado;
+}
+
+export async function quitarProgenitorAction(arbolId: string, hijoId: string, progenitorId: string) {
+  const filiacion = { hijoId: leerIdDePersona(hijoId), progenitorId: leerIdDePersona(progenitorId) };
+  const resultado = await quitarProgenitor(leerIdDeArbol(arbolId), filiacion);
+  if (resultado.ok) revalidatePath("/", "layout");
+  else contarMotivo(resultado.motivo, "quitar");
+  return resultado;
+}
+
+export async function crearArbolAction(datos: FormData) {
+  const resultado = await crearArbol(leerCampo(datos, "nombre"));
+  if (resultado.ok) {
+    trackBusinessMetric("arbol.creado");
+    revalidatePath("/arboles");
+  } else if (resultado.motivo === "datos_no_validos") {
+    contarRechazo(`nombre.${resultado.errores.nombre}`);
+  } else if (resultado.motivo === "limite_de_arboles") {
     contarRechazo(resultado.motivo);
   }
   return resultado;
 }
 
-export async function quitarProgenitorAction(hijoId: string, progenitorId: string) {
-  const resultado = await quitarProgenitor({ hijoId: leerTexto(hijoId), progenitorId: leerTexto(progenitorId) });
+export async function renombrarArbolAction(arbolId: string, datos: FormData) {
+  const resultado = await renombrarArbol(leerIdDeArbol(arbolId), leerCampo(datos, "nombre"));
   if (resultado.ok) revalidatePath("/", "layout");
-  else contarNoDisponible("quitar");
+  else if (resultado.motivo === "datos_no_validos") contarRechazo(`nombre.${resultado.errores.nombre}`);
   return resultado;
 }

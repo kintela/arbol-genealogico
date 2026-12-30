@@ -1,6 +1,6 @@
 ---
 name: design-patterns
-description: Úsala al diseñar o planificar una funcionalidad, al refactorizar o al revisar código - principios SOLID y patrones (Strategy, Observer, Factory, Command, composición, funciones puras, puertos y adaptadores) adaptados a TypeScript, React y Next, con criterios de cuándo aplicarlos y cuándo no
+description: Úsala al diseñar o planificar una funcionalidad, al refactorizar o al revisar código - principios SOLID, Value Objects y patrones (Strategy, Observer, Factory, Command, composición, funciones puras, puertos y adaptadores) adaptados a TypeScript, React y Next, con criterios de cuándo aplicarlos y cuándo no
 ---
 # Diseño: SOLID y patrones, con criterio
 
@@ -75,6 +75,53 @@ export const createSupabaseArbolRepository =
 ```
 
 Una feature sin reglas de negocio no lleva capas ni puertos «por si acaso».
+
+## Value Objects
+
+Cuándo son obligatorios: las 3 señales de `docs/constitution.md`, 5.6. Candidatos habituales: email, precio, porcentaje, rango de fechas, dirección postal, coordenadas e ids.
+
+Van en `domain/`, un fichero por concepto.
+
+Se escriben sin clases: un tipo marcado (*branded type*) y funciones. La marca solo existe para TypeScript; en ejecución es el valor normal, así que pasa sin problemas de servidor a cliente, cosa que una clase no hace.
+
+```ts
+// Id: solo evita confusiones. Pasar un ProductoId donde se espera un PedidoId no compila
+export type PedidoId = string & { readonly __brand: "PedidoId" };
+export type ProductoId = string & { readonly __brand: "ProductoId" };
+```
+```ts
+// importe.ts: validación y operaciones propias
+export type Moneda = "EUR" | "USD";
+export type Importe = { readonly centimos: number; readonly moneda: Moneda; readonly __brand: "Importe" };
+export type ResultadoImporte =
+  | { readonly ok: true; readonly importe: Importe }
+  | { readonly ok: false; readonly motivo: "no_valido" | "monedas_distintas" };
+
+/** La única puerta de entrada: el único sitio con `as Importe`. */
+export function crearImporte(centimos: number, moneda: Moneda): ResultadoImporte {
+  if (!Number.isSafeInteger(centimos) || centimos < 0) return { ok: false, motivo: "no_valido" };
+  return { ok: true, importe: { centimos, moneda } as Importe };
+}
+
+/** Devuelve un Importe nuevo; no toca los que recibe. */
+export function sumar(a: Importe, b: Importe): ResultadoImporte {
+  if (a.moneda !== b.moneda) return { ok: false, motivo: "monedas_distintas" };
+  return crearImporte(a.centimos + b.centimos, a.moneda);
+}
+```
+```ts
+// El test habla el lenguaje del dominio
+it("no suma importes de monedas distintas", () => {
+  expect(sumar(euros(10), dolares(5))).toEqual({ ok: false, motivo: "monedas_distintas" });
+});
+```
+
+En esta app ya hay dos: `FechaParcial` (`src/features/arbol/domain/fecha-parcial.ts`) y `Email` (`src/features/auth/domain/email.ts`). Marcan el tipo con `unique symbol` en vez de `__brand`; las dos formas valen y no hace falta cambiarlos.
+
+- El `as` que pone la marca aparece solo en el fichero del Value Object. Fuera de él, saltarse la validación con `as` es un error de revisión.
+- Lo que llega de fuera (formulario, URL, fila de la base de datos) se convierte en el borde, al entrar. De ahí hacia dentro las funciones piden `Importe`, no `number`.
+- Dos Value Objects son iguales si lo son sus valores; no tienen id. Si el concepto tiene identidad y cambia con el tiempo, es una entidad.
+- Una marca no distingue dos valores del **mismo** tipo: con `(origen: CuentaId, destino: CuentaId)` se pueden cruzar los argumentos. Ahí se pasa un objeto con nombres: `{ origen, destino }`.
 
 ## Patrones
 
@@ -219,6 +266,7 @@ En React es lo mismo: componentes que reciben `children` o slots y hooks que com
 | Jerarquía de herencia de más de un nivel, o variantes que se combinan | Composición |
 | Lógica que muta estado externo o depende de fechas, red o almacenamiento | Función pura + efectos en el borde |
 | Reglas de negocio mezcladas con Supabase | Puerto + adaptador |
+| Un primitivo con validación repetida, operaciones propias o fácil de confundir con otro | Value Object |
 
 **No aplicarlo** si: hay un único caso o dos ramas simples (un `if/else` o un ternario están bien); la implementación es simple y no es probable que cambie; la abstracción cuesta más de entender que el código que sustituye. Regla práctica: la segunda vez se tolera, **la tercera se abstrae** (salvo un `switch` de negocio cuyos casos nuevos ya están en una spec aprobada).
 

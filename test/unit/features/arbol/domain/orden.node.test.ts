@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import type { FechaParcial } from "@/features/arbol/domain/fecha-parcial";
 import { ordenarPersonas } from "@/features/arbol/domain/orden";
 import type { Persona } from "@/features/arbol/domain/persona";
+import { idDe } from "../../../../utils/persona-id";
 
 function persona(id: string, nombre: string, apellidos: string, nacimiento: string | null = null): Persona {
-  return { id, nombre, apellidos, nacimiento: nacimiento as FechaParcial | null, defuncion: null };
+  return { id: idDe(id), nombre, apellidos, nacimiento: nacimiento as FechaParcial | null, defuncion: null };
 }
 
 function ordenDe(...personas: Persona[]) {
@@ -20,7 +21,7 @@ describe("ordenarPersonas: apellidos y nombre", () => {
       persona("eva", "Eva", "Robles Mar"),
     );
 
-    expect(orden).toEqual(["ana", "eva", "luis", "juan"]);
+    expect(orden).toEqual(["ana", "eva", "luis", "juan"].map(idDe));
   });
 });
 
@@ -32,7 +33,7 @@ describe("ordenarPersonas: homónimos", () => {
       persona("1867", "Ana", "Robles Vega", "1867"),
     );
 
-    expect(orden).toEqual(["1867", "1900", "sin"]);
+    expect(orden).toEqual(["1867", "1900", "sin"].map(idDe));
   });
 });
 
@@ -43,17 +44,17 @@ describe("ordenarPersonas: tildes, mayúsculas y empates", () => {
       persona("pronto", "Ána", "Álvarez", "1867"),
     );
 
-    expect(orden).toEqual(["pronto", "tarde"]);
+    expect(orden).toEqual(["pronto", "tarde"].map(idDe));
   });
 
   it("a igualdad de todo, va antes la que se creó antes", () => {
-    expect(ordenDe(persona("z", "Ana", "Robles"), persona("a", "Ana", "Robles"))).toEqual(["z", "a"]);
+    expect(ordenDe(persona("z", "Ana", "Robles"), persona("a", "Ana", "Robles"))).toEqual(["z", "a"].map(idDe));
   });
 
   it("un año y su primer mes empatan y decide la creación", () => {
     const orden = ordenDe(persona("mes", "Ana", "Robles", "1867-01"), persona("anio", "Ana", "Robles", "1867"));
 
-    expect(orden).toEqual(["mes", "anio"]);
+    expect(orden).toEqual(["mes", "anio"].map(idDe));
   });
 
   it("no muta la lista recibida", () => {
@@ -61,6 +62,6 @@ describe("ordenarPersonas: tildes, mayúsculas y empates", () => {
 
     ordenarPersonas(personas);
 
-    expect(personas.map(({ id }) => id)).toEqual(["b", "a"]);
+    expect(personas.map(({ id }) => id)).toEqual(["b", "a"].map(idDe));
   });
 });

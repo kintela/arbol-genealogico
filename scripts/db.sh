@@ -49,7 +49,8 @@ case "${1:-}" in
     start_local
     LOCAL=(--local); if is_v3; then LOCAL=(); fi
     TMP="$(mktemp)"; trap 'rm -f "$TMP"' EXIT
-    supabase gen types typescript ${LOCAL[@]+"${LOCAL[@]}"} --schema public --agent no > "$TMP"
+    # La CLI lee .env.local y usaría la contraseña remota: la local es siempre «postgres», solo para este comando
+    SUPABASE_DB_PASSWORD=postgres supabase gen types typescript ${LOCAL[@]+"${LOCAL[@]}"} --schema public --agent no > "$TMP"
     grep -q 'export type Database' "$TMP" || fail "La CLI no devolvió tipos: $TYPES se queda como estaba."
     cat "$TMP" > "$TYPES"
     echo "✅ $TYPES actualizado"

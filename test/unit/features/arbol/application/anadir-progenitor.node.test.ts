@@ -1,43 +1,49 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { anadirProgenitor } from "@/features/arbol/application/anadir-progenitor";
 import { createInMemoryArbolRepository } from "@/features/arbol/infrastructure/in-memory-arbol-repository";
-import { arbolDe } from "./datos";
+import { ARBOL, almacenDe, arbolDe } from "./datos";
+import { idDe } from "../../../../utils/persona-id";
 
 const PERSONAS = ["ana", "luis", "eva", "juan"];
-const ANA_Y_LUIS = { hijoId: "ana", progenitorId: "luis" };
+const ANA_Y_LUIS = { hijoId: idDe("ana"), progenitorId: idDe("luis") };
+
+function preparar(arbol = arbolDe(PERSONAS)) {
+  const almacen = almacenDe(arbol);
+  const repo = createInMemoryArbolRepository(almacen);
+  return { almacen, anadir: anadirProgenitor({ repo, avisar: vi.fn() }) };
+}
 
 describe("anadirProgenitor", () => {
   it("guarda el vínculo", async () => {
-    const repo = createInMemoryArbolRepository({ arbol: arbolDe(PERSONAS) });
+    const { almacen, anadir } = preparar();
 
-    expect(await anadirProgenitor(repo)(ANA_Y_LUIS)).toEqual({ ok: true });
-    expect((await repo.leer()).filiaciones).toEqual([ANA_Y_LUIS]);
+    expect(await anadir(ARBOL, ANA_Y_LUIS)).toEqual({ ok: true });
+    expect(almacen.arbol.filiaciones).toEqual([ANA_Y_LUIS]);
   });
 
 
   it.each([
-    ["ficha_no_disponible", { hijoId: "otra", progenitorId: "luis" }],
-    ["ficha_no_disponible", { hijoId: "otra", progenitorId: "nadie" }],
-    ["uno_mismo", { hijoId: "ana", progenitorId: "ana" }],
-    ["progenitor_no_disponible", { hijoId: "ana", progenitorId: "nadie" }],
+    ["ficha_no_disponible", { hijoId: idDe("otra"), progenitorId: idDe("luis") }],
+    ["ficha_no_disponible", { hijoId: idDe("otra"), progenitorId: idDe("nadie") }],
+    ["uno_mismo", { hijoId: idDe("ana"), progenitorId: idDe("ana") }],
+    ["progenitor_no_disponible", { hijoId: idDe("ana"), progenitorId: idDe("nadie") }],
   ])("rechaza con %s y no cambia nada", async (motivo, filiacion) => {
     const arbol = arbolDe(PERSONAS, ANA_Y_LUIS);
-    const repo = createInMemoryArbolRepository({ arbol });
+    const { almacen, anadir } = preparar(arbol);
 
-    expect(await anadirProgenitor(repo)(filiacion)).toEqual({ ok: false, motivo });
-    expect(await repo.leer()).toBe(arbol);
+    expect(await anadir(ARBOL, filiacion)).toEqual({ ok: false, motivo });
+    expect(almacen.arbol).toBe(arbol);
   });
 
   it("de dos peticiones a la vez sobre Ana con un progenitor, acepta una", async () => {
-    const repo = createInMemoryArbolRepository({ arbol: arbolDe(PERSONAS, ANA_Y_LUIS) });
-    const anadir = anadirProgenitor(repo);
+    const { almacen, anadir } = preparar(arbolDe(PERSONAS, ANA_Y_LUIS));
 
     const resultados = await Promise.all([
-      anadir({ hijoId: "ana", progenitorId: "eva" }),
-      anadir({ hijoId: "ana", progenitorId: "juan" }),
+      anadir(ARBOL, { hijoId: idDe("ana"), progenitorId: idDe("eva") }),
+      anadir(ARBOL, { hijoId: idDe("ana"), progenitorId: idDe("juan") }),
     ]);
 
     expect(resultados).toEqual([{ ok: true }, { ok: false, motivo: "maximo_progenitores" }]);
-    expect((await repo.leer()).filiaciones).toHaveLength(2);
+    expect(almacen.arbol.filiaciones).toHaveLength(2);
   });
 });

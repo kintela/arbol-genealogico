@@ -4,34 +4,35 @@
 
 ## Estado actual del proyecto
 
-<!-- Qué es la aplicación y en qué punto está, en pocas líneas. -->
-Primera funcionalidad implementada: fichas de personas y sus progenitores, con los datos en memoria del servidor y sin login. El cliente de Supabase está preparado en `src/lib/supabase/`, pero la app aún no lo usa.
+Cuentas con email y contraseña, un árbol propio por usuario y las fichas guardadas en Supabase, aislado por familia (specs 001 y 002). La spec 002 está publicada (2026-12-30); falta probar el registro con un correo real (V3).
 
 ## Estado funcional actual
 
-<!-- Una línea por funcionalidad implementada, con la spec que la define (spec NNN). -->
-- Personas y progenitores (spec 001): `/` lista las personas; se crean y editan fichas con fechas parciales; hasta 2 progenitores, sin ciclos y al menos 12 años mayores que el hijo; máximo 500 fichas. Cubre HU-04 y HU-05 salvo el rol Lector y la validación en Postgres.
+- Cuentas (spec 002): registro pidiendo solo el email, contraseña elegida al abrir el enlace, inicio y cierre de sesión. Sin recuperación de contraseña (HU-21).
+- Árboles (spec 002): «Mis árboles», 1 árbol propio por cuenta, cambiar su nombre; roles Propietario, Editor y Lector (aún sin invitaciones, HU-11).
+- Personas y progenitores (specs 001 y 002): fichas con fechas parciales; hasta 2 progenitores, sin ciclos y al menos 12 años mayores que el hijo; máximo 500 fichas por árbol. Sin borrado de fichas, árbol ni cuenta.
 
 ## Estado técnico actual
 
 - Next.js (App Router, `cacheComponents`) con TypeScript estricto (incluido `noUncheckedIndexedAccess`), Tailwind CSS y ESLint.
-- Módulo `src/features/arbol`: puerto `ArbolRepository` con `leer` y `actualizar` (aplica la regla y guarda sin `await` intermedio) y adaptador en memoria sobre `globalThis`.
-- Supabase (`@supabase/supabase-js` y `@supabase/ssr`); clientes en `src/lib/supabase/client.ts` y `server.ts`.
-- Despliegue en Vercel conectado a GitHub: `main` despliega en producción, el resto de ramas generan preview.
-- Arquitectura: monolito modular + hexagonal. Cada feature con reglas lleva `domain/`, `application/` (+ `ports/`), `infrastructure/`, `presentation/` y `composition.ts`.
-- Tests: pirámide unit/integración/E2E según la skill `testing`. Vitest (`test/`, proyectos `ui` y `node`, MSW) y Playwright (`e2e/`, chromium/firefox/webkit). Cobertura por riesgo: Core (`domain/`, `application/`) 100 % + mutation ≥ 80 % (Stryker), infraestructura excluida; funciones 100 %, resto 80 %, estado 95 %, componentes 85 %, servicios/API 80 % (umbrales por carpeta en `vitest.config.mts`). Tests de integración con `test/utils/render.tsx`. Scripts: `npm test`, `npm run test:coverage`, `npm run test:e2e`.
-
+- Módulos `src/features/auth` (casi sin capas, con `domain/` para email y contraseña) y `src/features/arbol` (hexagonal; adaptadores de Supabase creados en cada petición y uno en memoria solo para tests).
+- Sesión: tokens de Supabase Auth en cookies `httpOnly`; `src/proxy.ts` la renueva y protege las rutas.
+- La clave secreta solo la lee `src/lib/supabase/admin.ts`, para Auth y las funciones reservadas (ADR 0002).
+- Reglas del árbol duplicadas en Postgres, con los mismos casos de test (`test/casos/`).
+- Value Objects: `Email`, `Contrasena`, `FechaParcial`, `PersonaId`, `ArbolId`, `NombreArbol`.
+- Despliegue en Vercel conectado a GitHub: `main` despliega en producción, el resto de ramas generan preview. Las previews usan la misma base de datos que producción: pruebas en local (`npm run dev:local`) y en preview solo con cuentas propias.
+- Tests: Vitest (`test/`, proyectos `ui` y `node`, más `test/integration/` contra Supabase local) y Playwright (`e2e/`). `supabase/seed.sql` crea tres cuentas ficticias locales (ana, eva y luis `.prueba@example.com`, contraseña `robles-1867`), una por rol.
 - Fase del producto: `mvp` (`app-phase.json`; features en observación: ninguna). Cambios de fase con `/subir-fase`, anotados aquí con fecha.
-- Observabilidad: Sentry (`@sentry/nextjs`) con errores, trazas, logs, Session Replay y métricas de negocio (`src/shared/observability/track.ts`); proyecto de Sentry con el mismo nombre que la app, enlazado al repo de GitHub y a Vercel. Solo envía desde Vercel production (el DSN solo está ahí); local y previews no envían, y las alertas son solo de producción.
+- Observabilidad: Sentry con errores, trazas, logs, Session Replay y métricas de negocio. Solo envía desde Vercel production. No recoge IP, cookies, cuerpos ni parámetros de las direcciones (`dataCollection`), y el proyecto tiene activado «Prevent Storing of IP Addresses».
 
 ## Modelo de datos actual
 
-<!-- Tablas y relaciones confirmadas (cuando existan migraciones). -->
-Sin esquema todavía. El árbol (personas y filiaciones) vive en la memoria del proceso y se pierde al reiniciar o desplegar.
+- `public`: `arboles`, `miembros` (rol), `personas` y `filiaciones`, con RLS y permisos por columnas. Nadie puede borrar árboles, personas ni miembros.
+- `privado`: `cuentas` (completas) y `ajustes` (límite de árboles).
 
 ## Integraciones actuales
 
-- Supabase (base de datos y autenticación).
+- Supabase (base de datos y autenticación; correo con SMTP propio de Hostalia, `info@kintela.es`).
 - Sentry (observabilidad; org y proyecto en las variables `SENTRY_ORG` y `SENTRY_PROJECT` de Vercel).
 - Vercel (despliegue).
 
@@ -41,14 +42,16 @@ Sin esquema todavía. El árbol (personas y filiaciones) vive en la memoria del 
 
 ## Limitaciones y deuda conocida
 
-<!-- Lo que se sabe que falta o está mal. -->
-- Excepciones temporales hasta la spec de Supabase (aprobadas en la spec 001): sin autenticación ni autorización, sin integridad en base de datos y sin aislamiento entre familias (HU-18, RNF-7, RNF-8). En producción cualquiera puede ver y cambiar los datos: solo ficticios.
-- En Vercel cada instancia tiene su memoria: los datos pueden no coincidir o desaparecer.
+- No se pueden borrar fichas, árbol ni cuenta (HU-19, HU-20, HU-22): aviso de datos ficticios en las pantallas.
+- Que no se revele quién tiene cuenta solo se garantiza a través de la app, no contra la API pública de Auth.
+- Tras cerrar sesión, un token ya copiado sirve hasta 1 hora contra la base de datos.
+- Con una clave pública errónea parecería que no hay sesión, sin reporte desde `leerSesion`.
 - El foco del teclado se pierde al quitar un progenitor o al añadir el segundo.
 
 ## Trabajo en curso
 
-<!-- Specs o issues abiertos. -->
+- Spec 002 (#18): pendiente la prueba del correo real en producción (V3).
+- El dominio `arbolgenealogico.kintela.es` tiene el CNAME creado en Hostalia, sin publicar todavía en el DNS; mientras, `arbol-genealogico-inky.vercel.app`.
 
 ## Próximos pasos confirmados
 
