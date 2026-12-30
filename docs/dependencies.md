@@ -31,8 +31,8 @@ Cómo leer los rangos: `^1.2.3` acepta versiones nuevas sin salto de versión ma
 
 | Paquete | Rango | Para qué sirve | Por qué está en este grupo | Dónde se usa y qué saber |
 |---|---|---|---|---|
-| `@supabase/ssr` | `^0.12.7` | Crea el cliente de Supabase en Next guardando la sesión en cookies. | Se ejecuta en cada petición y en el navegador. | `src/lib/supabase/client.ts` (navegador) y `server.ts` (servidor). |
-| `@supabase/supabase-js` | `^2.121.0` | Cliente de Supabase: consultas a Postgres, Auth y Storage. | Las consultas se hacen con la app en marcha. | Lo usa `@supabase/ssr` por debajo (es su peer dependency), así que puede no tener imports propios. No quitarlo. |
+| `@supabase/ssr` | `^0.12.7` | Crea el cliente de Supabase en Next guardando la sesión en cookies. | Se ejecuta en cada petición y en el navegador. | `src/lib/supabase/client.ts` (navegador) y `server.ts` (servidor y `src/proxy.ts`). |
+| `@supabase/supabase-js` | `^2.121.0` | Cliente de Supabase: consultas a Postgres, Auth y Storage. | Las consultas se hacen con la app en marcha. | Es peer dependency de `@supabase/ssr` y además se importa en `src/lib/supabase/{admin,sesion}.ts`, `src/features/auth/{enlace,sesion}.ts` y `src/features/arbol/infrastructure/`. |
 
 ### Observabilidad
 

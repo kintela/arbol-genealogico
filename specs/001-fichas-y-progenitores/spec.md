@@ -3,6 +3,8 @@
 - **Issue:** #13
 - **Origen:** HU-04 y HU-05 (parciales, ver «Historias de usuario»), RNF-2 (solo la validación en la aplicación), RNF-6
 
+> La spec 002 (#18) cambia parte de esta: donde dice «visitante», es un miembro del árbol (cualquiera consulta; Propietario o Editor modifican), los datos se guardan en Supabase y dejan de aplicar sus excepciones temporales. Detalle en `specs/002-cuentas-y-arboles/spec.md`, «Cambios sobre la spec 001».
+
 ## Contexto y objetivo
 Es la primera funcionalidad de la app. Permite crear y editar fichas de personas y unirlas con sus progenitores, que es la base sobre la que se apoyan el resto de historias (parejas, diagrama, compartir). Esta primera versión adelanta las reglas del árbol sin esperar a la base de datos ni a las cuentas de usuario.
 
@@ -26,12 +28,12 @@ Los números no indican orden: los RF añadidos después de la primera redacció
 - RF-2: CUANDO el visitante guarda cambios válidos en una ficha existente, EL SISTEMA actualiza esa ficha y conserva sus progenitores y sus hijos (HU-04).
 - RF-3: CUANDO el visitante guarda una fecha con solo año (`1867`), con año y mes (`1867-03`) o completa (`1867-03-12`), EL SISTEMA la conserva y la muestra con esa misma precisión, sin completar lo que falta (HU-04).
 - RF-4: SI una fecha no tiene uno de esos tres formatos, no existe en el calendario o su año es anterior al `0001`, ENTONCES EL SISTEMA no guarda la ficha e indica qué campo falla (HU-04).
-- RF-5: SI el nombre está vacío, o el nombre o los apellidos superan los 100 caracteres, ENTONCES EL SISTEMA no guarda la ficha e indica qué campo falla. Los apellidos, el nacimiento y la defunción son opcionales (HU-04).
+- RF-5: SI el nombre está vacío, o el nombre o los apellidos superan los 100 caracteres, ENTONCES EL SISTEMA no guarda la ficha e indica qué campo falla. Los apellidos, el nacimiento y la defunción son opcionales (HU-04). [Precisado por RF-52 de la spec 002, 2026-12-30, #18]
 - RF-19: SI es seguro que la defunción es anterior al nacimiento, ENTONCES EL SISTEMA no guarda la ficha e indica el error en el campo de defunción. Es seguro cuando ninguna fecha posible de defunción es igual o posterior a alguna fecha posible de nacimiento (HU-04).
 - RF-20: SI es seguro que el nacimiento o la defunción son posteriores a hoy, ENTONCES EL SISTEMA no guarda la ficha e indica qué campo falla. «Hoy» es la fecha en la zona horaria Europe/Madrid. Una fecha parcial que incluye el día de hoy se admite (HU-04).
-- RF-23: EL SISTEMA quita los espacios al principio y al final de todos los campos antes de validarlos y guardarlos. Un campo con solo espacios se trata como vacío (HU-04).
+- RF-23: EL SISTEMA quita los espacios al principio y al final de todos los campos antes de validarlos y guardarlos. Un campo con solo espacios se trata como vacío (HU-04). [Precisado por RF-52 de la spec 002, 2026-12-30, #18]
 - RF-24: SI fallan varios campos a la vez, ENTONCES EL SISTEMA muestra todos los errores juntos, cada uno con el nombre de su campo y un solo motivo por campo, y mantiene todo lo escrito. En el nacimiento, el motivo es el primero de este orden: no válido, futuro, menos de 12 años de diferencia con un progenitor o un hijo (RF-35). En la defunción: no válida, futura, anterior al nacimiento; esta última comprobación solo se hace si las dos fechas son válidas (HU-04, HU-05). [Modificado el 2026-12-29, issue #13: añade el motivo de RF-35]
-- RF-21: SI el árbol ya tiene 500 fichas, ENTONCES EL SISTEMA rechaza crear otra e informa del límite. Las existentes se pueden seguir editando (HU-04).
+- RF-21: SI el árbol ya tiene 500 fichas, ENTONCES EL SISTEMA rechaza crear otra e informa del límite. Las existentes se pueden seguir editando (HU-04). [Desde la spec 002 (RF-20) el tope es por árbol, 2026-12-30, #18]
 - RF-25: MIENTRAS una operación de guardar, añadir o quitar está en curso, EL SISTEMA lo indica y no admite un segundo envío del mismo formulario (HU-04, HU-05).
 - RF-26: CUANDO dos visitantes guardan cambios en la misma ficha, EL SISTEMA conserva los datos de la última guardada, sin avisar del conflicto (HU-04).
 - RF-27: EL SISTEMA muestra el nombre y los apellidos como texto literal, sin interpretar etiquetas ni código (HU-04).
@@ -58,13 +60,13 @@ Los números no indican orden: los RF añadidos después de la primera redacció
 - RF-32: SI el vínculo que se quita ya no existe pero la ficha del hijo sí, ENTONCES EL SISTEMA muestra la ficha actualizada, sin error (HU-05).
 
 ### Datos temporales
-- RF-15: EL SISTEMA muestra de forma permanente, en todas las pantallas de esta funcionalidad, una advertencia que dice que los datos pueden desaparecer en cualquier momento, que cualquiera puede verlos y cambiarlos, y que solo se deben usar datos ficticios.
-- RF-16: CUANDO el servidor se reinicia, EL SISTEMA empieza con un árbol vacío, sin los datos introducidos antes.
+- RF-15: EL SISTEMA muestra de forma permanente, en todas las pantallas de esta funcionalidad, una advertencia que dice que los datos pueden desaparecer en cualquier momento, que cualquiera puede verlos y cambiarlos, y que solo se deben usar datos ficticios. [Sustituido por RF-33 de la spec 002, 2026-12-30, #18]
+- RF-16: CUANDO el servidor se reinicia, EL SISTEMA empieza con un árbol vacío, sin los datos introducidos antes. [Sin efecto desde la spec 002 (RF-19), 2026-12-30, #18]
 - RF-17: SI el visitante abre o guarda una ficha, o usa un progenitor, que ya no existe, ENTONCES EL SISTEMA informa de que ya no está disponible, no guarda nada y ofrece volver a la lista (HU-04, HU-05).
 - RF-33: EL SISTEMA no reutiliza la identidad de una ficha para otra persona, ni tras un reinicio ni entre copias del servidor. Un formulario antiguo nunca modifica a otra persona: se aplica RF-17 (HU-04, HU-05).
 
 ### Validación
-- RF-18: EL SISTEMA comprueba las reglas RF-4, RF-5, RF-9 a RF-12, RF-17, RF-19 a RF-21, RF-23, RF-34 y RF-35 en el servidor en cada operación, aunque la petición no venga de la interfaz o coincida con otra simultánea (RNF-2). [Modificado el 2026-12-29, issue #13: añade RF-34 y RF-35]
+- RF-18: EL SISTEMA comprueba las reglas RF-4, RF-5, RF-9 a RF-12, RF-17, RF-19 a RF-21, RF-23, RF-34 y RF-35 en el servidor en cada operación, aunque la petición no venga de la interfaz o coincida con otra simultánea (RNF-2). [Modificado el 2026-12-29, issue #13: añade RF-34 y RF-35] [Ampliado por RF-25, RF-30, RF-31 y RF-40 de la spec 002, 2026-12-30, #18]
 
 ## Ejemplos por requisito (se convierten en tests, TDD)
 Todos los nombres son ficticios. Salvo que se diga otra cosa, hoy es `2026-12-28`.
