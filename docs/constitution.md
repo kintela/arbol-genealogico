@@ -139,6 +139,21 @@ El código nuevo cumple SOLID, aplicado a funciones, módulos e interfaces, sin 
 - Elegir el mecanismo según el contrato y consumidor definidos en la spec y el plan aprobados.
 - Las comprobaciones de sesión en componentes o proxy mejoran la experiencia, pero no sustituyen la autorización efectiva en la frontera de confianza que protege el recurso.
 
+### 5.6 Value Objects
+
+Un concepto del dominio con significado y reglas propias no se representa con un primitivo suelto (*primitive obsession*), sino con un Value Object. Se usa cuando se cumple **al menos una** de estas señales:
+
+1. **Regla repetida:** su validación o normalización haría falta en más de un sitio.
+2. **Riesgo de confusión:** se puede intercambiar por error con otro valor del mismo tipo primitivo (un id de cliente y uno de pedido).
+3. **Operaciones propias:** tiene operaciones que mejoran el lenguaje del código.
+
+Si se cumple alguna y aun así se deja el primitivo, el plan lo justifica. Si no se cumple ninguna, se usa el primitivo (KISS y YAGNI, 5.4).
+
+- Es inmutable: una operación que lo cambia devuelve otro Value Object.
+- Solo se crea a través de su validación, así que un Value Object que existe es válido y nadie más lo vuelve a comprobar.
+- Vive en `domain/`, o en `src/shared/` si lo usan varias features, y tiene tests unitarios escritos con el lenguaje del dominio.
+- Cómo se escribe: «Value Objects», en la skill `design-patterns`.
+
 ## 6. Principios de datos
 
 ### 6.1 Fuente de datos e integridad
@@ -215,7 +230,7 @@ Priorizar cambios pequeños y controlados, preservación del comportamiento exis
 
 ## 12. Versionado de la constitución
 
-Esta constitución cambia solo por decisión explícita del responsable. Versión inicial: 1.0.0. Versión actual: 1.3.1 (aclara dónde se anotan las ideas en YAGNI).
+Esta constitución cambia solo por decisión explícita del responsable. Versión inicial: 1.0.0. Versión actual: 1.4.0 (añade el principio de Value Objects, 5.6).
 
 - **MAJOR:** elimina o redefine un principio de forma incompatible.
 - **MINOR:** añade un principio o amplía materialmente uno existente.
