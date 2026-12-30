@@ -153,17 +153,17 @@ Reglas comunes:
 ## Tareas del usuario, fuera del repositorio
 Van después de V2 y **antes del merge a `main`**. Los agentes no las hacen. Los nombres del panel de Supabase pueden variar algo.
 
-- [ ] U1 — Clave secreta. En Supabase, Project Settings → API Keys, copia una clave `sb_secret_…`. En Vercel, Settings → Environment Variables, créala como `SUPABASE_SECRET_KEY`, de tipo «Sensitive», para Production y Preview, sin prefijo `NEXT_PUBLIC_`. Añádela también a `.env.local` si vas a usar `npm run dev`.
-- [ ] U2 — Direcciones. En Authentication → URL Configuration:
+- [x] U1 — Clave secreta. En Supabase, Project Settings → API Keys, copia una clave `sb_secret_…`. En Vercel, Settings → Environment Variables, créala como `SUPABASE_SECRET_KEY`, de tipo «Sensitive», para Production y Preview, sin prefijo `NEXT_PUBLIC_`. Añádela también a `.env.local` si vas a usar `npm run dev`. La variable ya existía en Vercel (2026-12-30).
+- [x] U2 — Direcciones. En Authentication → URL Configuration: Con las direcciones del dominio y de `arbol-genealogico-inky.vercel.app`. El CNAME del dominio está creado en Hostalia, pendiente de publicarse.
   - Site URL: `https://arbolgenealogico.kintela.es`
   - Redirect URLs: `https://arbolgenealogico.kintela.es/elegir-contrasena` y, solo si quieres completar registros en una preview, la dirección de esa preview terminada en `/elegir-contrasena`.
-- [ ] U3 — Correo. En Authentication, configuración de SMTP: actívalo con el servidor, el puerto, el usuario y la contraseña que te da Hostalia para info@kintela.es, y ese mismo remitente. En las plantillas «Confirm signup» y «Magic Link», pega en las dos el asunto y el contenido de `supabase/templates/enlace.html`.
-- [ ] U4 — Seguridad y límites. En Authentication:
+- [x] U3 — Correo. En Authentication, configuración de SMTP: actívalo con el servidor, el puerto, el usuario y la contraseña que te da Hostalia para info@kintela.es, y ese mismo remitente. En las plantillas «Confirm signup» y «Magic Link», pega en las dos el asunto y el contenido de `supabase/templates/enlace.html`. Hecho por el usuario (2026-12-30).
+- [x] U4 — Seguridad y límites. En Authentication: «Enable IP address forwarding» activado (2026-12-30). Las opciones del proveedor Email no se han confirmado una a una.
   - Proveedor Email: confirmación de correo activada, contraseña mínima 8, sin requisitos de caracteres, caducidad 3600 segundos, longitud del código **10**.
   - Protección de contraseñas filtradas: desactivada. Rechazaría contraseñas válidas con el enlace ya gastado.
   - Intervalo mínimo entre correos: 60 segundos.
   - Sesiones: sin duración máxima ni caducidad por inactividad.
   - Rate Limits: busca la opción de reenvío de IP (`Sb-Forwarded-For`) y actívala. **Si no existe**, sube a 300 los límites de inicio de sesión y de verificación. En los dos casos, sube a 1000 el de renovación de tokens.
-- [ ] U5 — Cupos. Comprueba el máximo de correos por hora en Supabase (Rate Limits) y en Hostalia, y ajústalo a los registros previstos.
-- [ ] U6 — Base de datos. Con las migraciones en un commit, ejecuta `npm run db:push` en tu terminal, revisa que lista las cinco y confirma con `si`. Antes, mira en Authentication → Users si ya hay cuentas: quedarían pendientes y tendrían que pedir un enlace.
-- [ ] U7 — ADR 0002: acéptalo o pide cambios.
+- [x] U5 — Cupos. Comprueba el máximo de correos por hora en Supabase (Rate Limits) y en Hostalia, y ajústalo a los registros previstos. Supabase permite 30 correos por hora. El cupo de Hostalia queda sin comprobar.
+- [x] U6 — Base de datos. Con las migraciones en un commit, ejecuta `npm run db:push` en tu terminal, revisa que lista las cinco y confirma con `si`. Antes, mira en Authentication → Users si ya hay cuentas: quedarían pendientes y tendrían que pedir un enlace. Migraciones aplicadas por el usuario el 2026-12-30.
+- [x] U7 — ADR 0002: acéptalo o pide cambios. Aceptado el 2026-12-30.

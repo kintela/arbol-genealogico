@@ -1,6 +1,6 @@
 # 0002. Clave secreta en el servidor y estado propio de las cuentas
 
-- **Estado:** propuesto <!-- propuesto | aceptado | sustituido por NNNN. Solo el usuario lo acepta -->
+- **Estado:** aceptado (por el usuario el 2026-12-30) <!-- propuesto | aceptado | sustituido por NNNN. Solo el usuario lo acepta -->
 - **Fecha:** 2026-12-30
 - **Decide:** el usuario
 
