@@ -6,25 +6,33 @@ import { AnadirProgenitor } from "@/features/arbol/presentation/AnadirProgenitor
 import { reportError } from "@/shared/observability/report";
 import { trail } from "@/shared/observability/track";
 import { renderWithProviders } from "../../../../utils/render";
+import { idDe } from "../../../../utils/persona-id";
+import { ARBOL } from "../application/datos";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ bfcacheId: "visita" }) }));
 vi.mock("@/features/arbol/presentation/actions", () => ({ anadirProgenitorAction: vi.fn() }));
 vi.mock("@/shared/observability/track", () => ({ trail: vi.fn() }));
 vi.mock("@/shared/observability/report", () => ({ reportError: vi.fn() }));
 
-const LUIS = { id: "luis", nombre: "Luis", apellidos: "Gil", nacimiento: "1840" as FechaParcial, defuncion: null };
-const EVA = { id: "eva", nombre: "Eva", apellidos: "", nacimiento: null, defuncion: null };
+const LUIS = { id: idDe("luis"), nombre: "Luis", apellidos: "Gil", nacimiento: "1840" as FechaParcial, defuncion: null };
+const EVA = { id: idDe("eva"), nombre: "Eva", apellidos: "", nacimiento: null, defuncion: null };
 
-const ANA = { id: "ana", nombre: "Ana", apellidos: "Robles", nacimiento: "1867" as FechaParcial, defuncion: null };
+const ANA = { id: idDe("ana"), nombre: "Ana", apellidos: "Robles", nacimiento: "1867" as FechaParcial, defuncion: null };
 
 const selector = () => screen.getByRole("combobox", { name: "Progenitor" });
 const boton = () => screen.getByRole("button", { name: "Añadir progenitor" });
-const pintar = () => renderWithProviders(<AnadirProgenitor hijo={ANA} candidatos={[LUIS, EVA]} />);
-const enviado = () => Object.fromEntries(vi.mocked(anadirProgenitorAction).mock.calls[0]![1].entries());
+const pintar = () => renderWithProviders(<AnadirProgenitor arbolId={ARBOL} hijo={ANA} candidatos={[LUIS, EVA]} />);
+const enviado = () => Object.fromEntries(vi.mocked(anadirProgenitorAction).mock.calls[0]![2].entries());
 
 describe("AnadirProgenitor", () => {
   beforeEach(() => {
     vi.mocked(anadirProgenitorAction).mockResolvedValue({ ok: true });
+  });
+
+  it("antes de hidratar no puede enviar la elección en la dirección: el formulario es POST", () => {
+    pintar();
+
+    expect(boton().closest("form")).toHaveAttribute("method", "post");
   });
 
   it("añade a la persona elegida, con teclado, y deja el rastro", async () => {
@@ -33,8 +41,8 @@ describe("AnadirProgenitor", () => {
     boton().focus();
     await user.keyboard("{Enter}");
 
-    expect(anadirProgenitorAction).toHaveBeenCalledExactlyOnceWith("ana", expect.any(FormData));
-    expect(enviado()).toEqual({ progenitorId: "eva" });
+    expect(anadirProgenitorAction).toHaveBeenCalledExactlyOnceWith(ARBOL, idDe("ana"), expect.any(FormData));
+    expect(enviado()).toEqual({ progenitorId: idDe("eva") });
     expect(trail).toHaveBeenCalledWith("arbol", "Añadir progenitor");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
@@ -79,7 +87,7 @@ describe("AnadirProgenitor", () => {
     await user.click(boton());
 
     expect(screen.getByRole("alert")).toHaveTextContent("Esta ficha ya no está disponible.");
-    expect(screen.getByRole("link", { name: "Volver a la lista" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "Volver a la lista" })).toHaveAttribute("href", `/arboles/${ARBOL}`);
     expect(screen.queryByRole("button", { name: "Añadir progenitor" })).not.toBeInTheDocument();
   });
 
@@ -92,11 +100,11 @@ describe("AnadirProgenitor", () => {
 
     expect(screen.getByRole("alert")).toHaveTextContent("No se ha podido confirmar el guardado. Comprueba tu conexión.");
     expect(reportError).toHaveBeenCalledWith(fallo, { feature: "arbol" });
-    expect(selector()).toHaveValue("eva");
+    expect(selector()).toHaveValue(idDe("eva"));
     await user.click(screen.getByRole("button", { name: "Reintentar" }));
 
     expect(anadirProgenitorAction).toHaveBeenCalledTimes(2);
-    expect(Object.fromEntries(vi.mocked(anadirProgenitorAction).mock.calls[1]![1].entries())).toEqual({ progenitorId: "eva" });
+    expect(Object.fromEntries(vi.mocked(anadirProgenitorAction).mock.calls[1]![2].entries())).toEqual({ progenitorId: idDe("eva") });
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
@@ -112,5 +120,26 @@ describe("AnadirProgenitor", () => {
     expect(anadirProgenitorAction).toHaveBeenCalledOnce();
     await act(async () => responder({ ok: true }));
     expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+});
+
+describe("añadir un progenitor sin acceso", () => {
+  it("con la sesión cerrada avisa y conserva la persona elegida (RF-48)", async () => {
+    vi.mocked(anadirProgenitorAction).mockResolvedValue({ ok: false, motivo: "sin_sesion" });
+    const { user } = pintar();
+    await user.selectOptions(selector(), "Eva");
+    await user.click(boton());
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Tu sesión se ha cerrado y no se ha guardado nada.");
+    expect(selector()).toHaveValue(idDe("eva"));
+  });
+
+  it("si el árbol ya no es suyo, lo dice en lugar del formulario (RF-27)", async () => {
+    vi.mocked(anadirProgenitorAction).mockResolvedValue({ ok: false, motivo: "arbol_no_disponible" });
+    const { user } = pintar();
+    await user.click(boton());
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Este árbol no está disponible.");
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
   });
 });

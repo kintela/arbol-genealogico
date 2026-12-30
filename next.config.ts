@@ -5,6 +5,10 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  // En desarrollo, Next escribe en la terminal los argumentos de cada Server Action, contraseñas incluidas.
+  logging: { serverFunctions: false },
+  // La página principal es «Mis árboles»; sin sesión, el proxy manda de ahí a entrar (RF-37).
+  redirects: async () => [{ source: "/", destination: "/arboles", permanent: false }],
   turbopack: {
     rules: {
       "*.css": {

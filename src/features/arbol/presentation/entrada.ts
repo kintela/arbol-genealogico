@@ -1,13 +1,7 @@
+import { leerCampo, leerTexto } from "@/shared/utils/formulario";
+import { leerArbolId } from "../domain/arbol-id";
 import type { EntradaPersona } from "../domain/persona";
-
-/** Lo que llega a una Server Action lo decide quien hace la petición: lo que no sea texto cuenta como vacío. */
-export function leerTexto(valor: unknown): string {
-  return typeof valor === "string" ? valor : "";
-}
-
-export function leerCampo(datos: unknown, campo: string): string {
-  return datos instanceof FormData ? leerTexto(datos.get(campo)) : "";
-}
+import { leerPersonaId } from "../domain/persona-id";
 
 export function leerEntradaPersona(datos: unknown): EntradaPersona {
   return {
@@ -16,4 +10,13 @@ export function leerEntradaPersona(datos: unknown): EntradaPersona {
     nacimiento: leerCampo(datos, "nacimiento"),
     defuncion: leerCampo(datos, "defuncion"),
   };
+}
+
+/** El id tal como llega del navegador, que puede no ser ni texto. */
+export function leerIdDePersona(id: unknown) {
+  return leerPersonaId(leerTexto(id));
+}
+
+export function leerIdDeArbol(id: unknown) {
+  return leerArbolId(leerTexto(id));
 }

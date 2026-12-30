@@ -1,6 +1,10 @@
 import type { Persona } from "./persona";
+import type { PersonaId } from "./persona-id";
 
-export type Filiacion = { readonly hijoId: string; readonly progenitorId: string };
+export type Filiacion = { readonly hijoId: PersonaId; readonly progenitorId: PersonaId };
+
+/** Los ids que llegan de fuera: `null` es un id mal formado, que no es el de nadie. */
+export type FiliacionPedida = { readonly [campo in keyof Filiacion]: PersonaId | null };
 
 export type Arbol = { readonly personas: readonly Persona[]; readonly filiaciones: readonly Filiacion[] };
 

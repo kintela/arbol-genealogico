@@ -1,8 +1,8 @@
 import * as Sentry from "@sentry/nextjs";
 import { describe, expect, it, vi } from "vitest";
-import { askFeedback, canAskFeedback, reportError } from "@/shared/observability/report";
+import { askFeedback, canAskFeedback, flushReports, reportError } from "@/shared/observability/report";
 
-vi.mock("@sentry/nextjs", () => ({ captureException: vi.fn(), getFeedback: vi.fn(), lastEventId: vi.fn() }));
+vi.mock("@sentry/nextjs", () => ({ captureException: vi.fn(), getFeedback: vi.fn(), lastEventId: vi.fn(), flush: vi.fn() }));
 
 const fakeForm = () => ({ appendToDom: vi.fn(), open: vi.fn() });
 
@@ -50,5 +50,13 @@ describe("reporte a Sentry", () => {
 
   it("sin Sentry activo no hace nada", async () => {
     await expect(askFeedback("evento-1")).resolves.toBeUndefined();
+  });
+});
+
+describe("flushReports", () => {
+  it("espera a que salgan los eventos pendientes, como mucho 2 segundos", async () => {
+    await flushReports();
+
+    expect(Sentry.flush).toHaveBeenCalledWith(2000);
   });
 });

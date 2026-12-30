@@ -45,6 +45,13 @@ erDiagram
   INVITACION { uuid id PK  uuid arbol_id FK  text email  text rol  text token  timestamptz caduca }
 ```
 
+## Tablas internas (esquema `privado`, fuera de la API)
+
+- `privado.cuentas` (usuario_id, completada_en): la cuenta está completa cuando ha elegido contraseña (spec 002).
+- `privado.ajustes` (limite_arboles_propios): el límite configurable de árboles propios.
+
+`arboles.propietario_id` no se puede leer desde la API: el rol de cada cuenta sale de `miembros`.
+
 ## Restricciones que irán en Postgres (las mismas reglas, segunda capa)
 
 - `FILIACION`: PK (padre_id, hijo_id); CHECK padre_id <> hijo_id; trigger anti-ciclos; trigger de máximo 2 progenitores.

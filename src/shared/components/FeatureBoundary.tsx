@@ -1,5 +1,6 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { Component, startTransition, type ErrorInfo, type ReactNode } from "react";
 import { reportError } from "@/shared/observability/report";
 import { ErrorFallback } from "./ErrorFallback";
@@ -38,6 +39,7 @@ export class FeatureBoundary extends Component<Props, State> {
   override render() {
     const { error, eventId } = this.state;
     if (!error) return this.props.children;
+    unstable_rethrow(error); // una redirección de Next no es un fallo: la atiende Next, más arriba
     return this.props.fallback ?? <ErrorFallback error={error} eventId={eventId} onRetry={this.reset} />;
   }
 }

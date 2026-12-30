@@ -33,6 +33,14 @@ function diasDelMes(anio: number, mes: number): number {
   return DIAS_POR_MES[mes - 1] ?? 0;
 }
 
+/**
+ * Devuelve un boolean: true o false. 
+ * 
+ * Lo que añade texto is FechaParcial es un aviso para el compilador: si devuelve true, trata texto como FechaParcial a partir de ahí. 
+ * 
+ * Se llama type predicate (la función es un type guard).
+ */
+
 export function esFechaParcial(texto: string): texto is FechaParcial {
   const partes = FORMATO.exec(texto);
   if (!partes) return false;

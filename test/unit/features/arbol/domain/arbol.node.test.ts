@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import { anadirPersona, ARBOL_VACIO, editarPersona, type Arbol } from "@/features/arbol/domain/arbol";
 import type { FechaParcial } from "@/features/arbol/domain/fecha-parcial";
 import type { Persona } from "@/features/arbol/domain/persona";
+import { idDe } from "../../../../utils/persona-id";
 
 function persona(id: string, datos: Partial<Persona> = {}): Persona {
-  return { id, nombre: "Ana", apellidos: "Robles Vega", nacimiento: null, defuncion: null, ...datos };
+  return { id: idDe(id), nombre: "Ana", apellidos: "Robles Vega", nacimiento: null, defuncion: null, ...datos };
 }
 
 describe("anadirPersona", () => {
@@ -21,7 +22,7 @@ describe("anadirPersona", () => {
 describe("anadirPersona: árbol con personas", () => {
   it("la añade al final y conserva las personas y los vínculos", () => {
     const [ana, luis, eva] = [persona("ana"), persona("luis"), persona("eva")];
-    const filiaciones = [{ hijoId: "ana", progenitorId: "luis" }];
+    const filiaciones = [{ hijoId: idDe("ana"), progenitorId: idDe("luis") }];
 
     const { arbol } = anadirPersona({ personas: [ana, luis], filiaciones }, eva);
 
@@ -54,7 +55,7 @@ describe("anadirPersona: tope de fichas", () => {
 describe("editarPersona", () => {
   it("cambia los datos y conserva vínculos y posición", () => {
     const [luis, ana, eva] = [persona("luis"), persona("ana", { nacimiento: "1867" as FechaParcial }), persona("eva")];
-    const filiaciones = [{ hijoId: "ana", progenitorId: "luis" }];
+    const filiaciones = [{ hijoId: idDe("ana"), progenitorId: idDe("luis") }];
     const anna = { ...ana, nombre: "Anna" };
 
     const cambio = editarPersona({ personas: [luis, ana, eva], filiaciones }, anna);

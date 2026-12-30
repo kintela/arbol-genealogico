@@ -64,13 +64,26 @@ Prioridad MoSCoW: M = Must, S = Should, C = Could, W = Won't (por ahora). Los id
 ### Cuentas y acceso
 
 **HU-01 (M).** Como visitante, quiero registrarme e iniciar sesión con email y password, para acceder a mis árboles.
-- DADO un email no registrado, CUANDO envío email y password válidos, ENTONCES se crea la cuenta y accedo.
+- DADO un email sin cuenta, CUANDO me registro solo con ese email, ENTONCES recibo un correo con un enlace y todavía no accedo.
+- DADO un enlace válido, CUANDO lo abro y elijo una contraseña válida, ENTONCES la cuenta queda completa y accedo.
+- DADA una cuenta pendiente de completar, CUANDO vuelvo a registrarme o pido otro enlace, ENTONCES recibo uno nuevo con el que elegir la contraseña.
+- DADO un email que ya tiene cuenta, CUANDO alguien intenta registrarse con él, ENTONCES la pantalla muestra «Revisa tu correo», igual que con un email nuevo (para no revelar quién tiene cuenta), y la cuenta existente no cambia.
 - DADO credenciales incorrectas, CUANDO intento entrar, ENTONCES veo un error genérico sin revelar qué campo falla.
 
 **HU-02 (S).** Como visitante, quiero iniciar sesión con mi cuenta de Google, para no recordar otra contraseña. Solo en Vercel; en Docker solo email+password.
 - DADO el despliegue en Vercel, CUANDO pulso «Entrar con Google», ENTONCES accedo con mi cuenta.
 - DADO el despliegue Docker, CUANDO abro el login, ENTONCES no aparece el botón de Google.
 
+
+**HU-20 (S).** Como usuario registrado, quiero borrar mi cuenta, para que no se conserven mis datos.
+- DADO que tengo un árbol propio, CUANDO confirmo el borrado de mi cuenta, ENTONCES se borran la cuenta y ese árbol con sus fichas, vínculos, fotos y accesos, y no puedo volver a entrar.
+- DADO que soy miembro de árboles ajenos, CUANDO borro mi cuenta, ENTONCES pierdo el acceso y esos árboles no cambian.
+- DADO que no confirmo el borrado, CUANDO lo cancelo, ENTONCES no cambia nada.
+
+**HU-21 (M).** Como usuario registrado, quiero recuperar el acceso si olvido la contraseña, para no perder mi árbol.
+- DADO un email con cuenta, CUANDO pido recuperar la contraseña, ENTONCES recibo un enlace para elegir otra.
+- DADO un email sin cuenta, CUANDO pido recuperar la contraseña, ENTONCES veo la misma respuesta, sin revelar que no existe.
+- DADO un enlace válido, CUANDO elijo una contraseña nueva, ENTONCES entro con ella y la anterior deja de servir.
 
 ### Árboles
 
@@ -79,6 +92,7 @@ Prioridad MoSCoW: M = Must, S = Should, C = Could, W = Won't (por ahora). Los id
 - DADO que ya tengo un árbol propio, CUANDO intento crear otro, ENTONCES se rechaza con un mensaje claro (límite de 1 por cuenta).
 - DADO que soy miembro de árboles ajenos, CUANDO creo mi primer árbol propio, ENTONCES se permite: los compartidos no cuentan para el límite.
 - DADO que soy miembro de otros árboles, CUANDO abro «Mis árboles», ENTONCES veo el mío y los compartidos conmigo, con mi rol en cada uno.
+- DADO que soy Propietario de un árbol, CUANDO cambio su nombre por otro válido, ENTONCES el árbol muestra el nombre nuevo y conserva sus personas y miembros.
 
 **HU-18 (M).** Como usuario, quiero que mis datos estén aislados de los de otras familias.
 - DADO un árbol del que no soy miembro, CUANDO intento acceder por URL o API, ENTONCES se deniega.
@@ -112,6 +126,11 @@ Prioridad MoSCoW: M = Must, S = Should, C = Could, W = Won't (por ahora). Los id
 
 **HU-10 (S).** Como Editor, quiero adjuntar fotos privadas a una persona, para ilustrar la ficha.
 - DADO una foto subida, CUANDO una cuenta sin acceso al árbol pide la URL, ENTONCES se deniega.
+
+**HU-22 (S).** Como Propietario o Editor, quiero borrar fichas de personas, para corregir errores y retirar datos.
+- DADA una persona con vínculos, CUANDO confirmo su borrado, ENTONCES se borran su ficha, sus vínculos y su foto, y el resto de personas se conserva (D2).
+- DADO que no confirmo el borrado, CUANDO lo cancelo, ENTONCES no cambia nada.
+- DADO que soy Lector, CUANDO abro una ficha, ENTONCES no veo la opción de borrarla.
 
 ### Compartir
 
@@ -179,9 +198,13 @@ Todo cambio funcional relevante (§4.1 de `docs/constitution.md`) parte de una H
 - Varios árboles propios por cuenta (hoy limitado a 1, D8).
 - Exportar el árbol a PDF
 - Distinguir entre padres biológicos y adoptivos
+- Landing Page
+- SEO
+- Añadir mas de una foto por persona
 
 ### Registro de cambios
 
 - 2026-12-28: primera versión; alcance multi-familia; límite de 1 árbol propio por cuenta (D8); dudas D1 a D10 decididas.
 - 2026-12-28: se retiran HU-03 (Passkey) y HU-16 (email en cada inicio de sesión); sus números no se reutilizan.
 - 2026-12-29: HU-05 pasa de avisar a rechazar cuando el progenitor no puede ser al menos 12 años mayor que el hijo (issue #13).
+- 2026-12-29: HU-01 pide solo el email al registrarse y la contraseña se elige al abrir el enlace del correo; HU-17 permite al Propietario cambiar el nombre del árbol; se añaden HU-20 (borrar la cuenta), HU-21 (recuperar la contraseña) y HU-22 (borrar fichas) (issue #18).
