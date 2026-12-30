@@ -4,7 +4,7 @@
 
 ## Estado actual del proyecto
 
-Cuentas con email y contraseña, un árbol propio por usuario y las fichas guardadas en Supabase, aislado por familia (specs 001 y 002). La spec 002 está validada en local; **todavía no está en producción**: falta configurar Vercel y Supabase y aplicar las migraciones (tareas U1 a U7 de la spec 002).
+Cuentas con email y contraseña, un árbol propio por usuario y las fichas guardadas en Supabase, aislado por familia (specs 001 y 002). La spec 002 está publicada (2026-12-30); falta probar el registro con un correo real (V3).
 
 ## Estado funcional actual
 
@@ -17,7 +17,7 @@ Cuentas con email y contraseña, un árbol propio por usuario y las fichas guard
 - Next.js (App Router, `cacheComponents`) con TypeScript estricto (incluido `noUncheckedIndexedAccess`), Tailwind CSS y ESLint.
 - Módulos `src/features/auth` (casi sin capas, con `domain/` para email y contraseña) y `src/features/arbol` (hexagonal; adaptadores de Supabase creados en cada petición y uno en memoria solo para tests).
 - Sesión: tokens de Supabase Auth en cookies `httpOnly`; `src/proxy.ts` la renueva y protege las rutas.
-- La clave secreta solo la lee `src/lib/supabase/admin.ts`, para Auth y las funciones reservadas (ADR 0002, propuesto).
+- La clave secreta solo la lee `src/lib/supabase/admin.ts`, para Auth y las funciones reservadas (ADR 0002).
 - Reglas del árbol duplicadas en Postgres, con los mismos casos de test (`test/casos/`).
 - Value Objects: `Email`, `Contrasena`, `FechaParcial`, `PersonaId`, `ArbolId`, `NombreArbol`.
 - Despliegue en Vercel conectado a GitHub: `main` despliega en producción, el resto de ramas generan preview. Las previews usan la misma base de datos que producción: pruebas en local (`npm run dev:local`) y en preview solo con cuentas propias.
@@ -32,7 +32,7 @@ Cuentas con email y contraseña, un árbol propio por usuario y las fichas guard
 
 ## Integraciones actuales
 
-- Supabase (base de datos y autenticación; correo con SMTP propio, pendiente de configurar en el panel).
+- Supabase (base de datos y autenticación; correo con SMTP propio de Hostalia, `info@kintela.es`).
 - Sentry (observabilidad; org y proyecto en las variables `SENTRY_ORG` y `SENTRY_PROJECT` de Vercel).
 - Vercel (despliegue).
 
@@ -50,7 +50,8 @@ Cuentas con email y contraseña, un árbol propio por usuario y las fichas guard
 
 ## Trabajo en curso
 
-- Spec 002 (#18): pendiente de U1 a U7 antes del merge a `main`, y de la prueba del correo real después (V3).
+- Spec 002 (#18): pendiente la prueba del correo real en producción (V3).
+- El dominio `arbolgenealogico.kintela.es` tiene el CNAME creado en Hostalia, sin publicar todavía en el DNS; mientras, `arbol-genealogico-inky.vercel.app`.
 
 ## Próximos pasos confirmados
 
