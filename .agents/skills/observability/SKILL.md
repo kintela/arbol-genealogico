@@ -66,7 +66,7 @@ Helpers en `src/shared/observability/track.ts` (úsalos, no llames a `Sentry.met
 
 Reglas:
 - **Nombres** `dominio.evento` en minúsculas (`checkout.completed`, `promo.applied`); **atributos** de baja cardinalidad (tipo, plan, paso, método de pago), nunca ids, emails ni importes exactos.
-- **Sin datos personales**: `sendDefaultPii` está desactivado y Session Replay enmascara textos e inputs. Para identificar al usuario, solo su id: `Sentry.setUser({ id: user.id })` tras el login y `Sentry.setUser(null)` al salir.
+- **Sin datos personales**: `dataCollection` (`src/lib/sentry/options.ts`) no recoge usuario ni IP, cookies, cuerpos, variables locales ni parámetros de las direcciones, y de las cabeceras solo viaja el valor de las permitidas (una cabecera o integración nueva se revisa antes de añadirla). `sendDefaultPii` ya no existe en el SDK: no lo uses. Session Replay enmascara textos e inputs, pero guarda la dirección tal cual: ningún dato personal ni código de un solo uso puede estar en ella cuando Sentry arranca. Para identificar al usuario, solo su id: `Sentry.setUser({ id: user.id })` tras el login y `Sentry.setUser(null)` al salir.
 - **Errores esperados** (validación, 404) no se envían como excepciones: se tratan en la UI. Los inesperados que se capturan con `try/catch` se reportan con `reportError(error, { feature })` y se relanzan o se muestran (ver «Errores y Release Health»).
 - **Logs**: `Sentry.logger.info|warn|error("mensaje", { atributos })` para eventos que ayuden a reconstruir un fallo, no `console.log`.
 - **Tests**: los helpers se mockean con `vi.mock("@/shared/observability/track")` y se comprueba que la feature llama al helper con el nombre y los atributos del plan. No se testea Sentry.
