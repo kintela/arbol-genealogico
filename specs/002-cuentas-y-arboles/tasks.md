@@ -158,12 +158,12 @@ Van después de V2 y **antes del merge a `main`**. Los agentes no las hacen. Los
   - Site URL: `https://arbolgenealogico.kintela.es`
   - Redirect URLs: `https://arbolgenealogico.kintela.es/elegir-contrasena` y, solo si quieres completar registros en una preview, la dirección de esa preview terminada en `/elegir-contrasena`.
 - [x] U3 — Correo. En Authentication, configuración de SMTP: actívalo con el servidor, el puerto, el usuario y la contraseña que te da Hostalia para info@kintela.es, y ese mismo remitente. En las plantillas «Confirm signup» y «Magic Link», pega en las dos el asunto y el contenido de `supabase/templates/enlace.html`. Hecho por el usuario (2026-12-30). [2026-12-31] El servidor es `smtp.servidor-correo.net`, puerto 587: el certificado de `smtp.kintela.es` no lleva ese nombre y Auth respondía 500.
-- [x] U4 — Seguridad y límites. En Authentication: «Enable IP address forwarding» activado (2026-12-30). Las opciones del proveedor Email no se han confirmado una a una.
+- [x] U4 — Seguridad y límites. En Authentication: «Enable IP address forwarding» activado (2026-12-30). Las opciones del proveedor Email no se han confirmado una a una. [2026-12-31] Proveedor Email y Rate Limits revisados con capturas; «sign-ins and token refreshes» subido a 1000.
   - Proveedor Email: confirmación de correo activada, contraseña mínima 8, sin requisitos de caracteres, caducidad 3600 segundos, longitud del código **10**.
   - Protección de contraseñas filtradas: desactivada. Rechazaría contraseñas válidas con el enlace ya gastado.
   - Intervalo mínimo entre correos: 60 segundos.
   - Sesiones: sin duración máxima ni caducidad por inactividad.
   - Rate Limits: busca la opción de reenvío de IP (`Sb-Forwarded-For`) y actívala. **Si no existe**, sube a 300 los límites de inicio de sesión y de verificación. En los dos casos, sube a 1000 el de renovación de tokens.
-- [x] U5 — Cupos. Comprueba el máximo de correos por hora en Supabase (Rate Limits) y en Hostalia, y ajústalo a los registros previstos. Supabase permite 30 correos por hora. El cupo de Hostalia queda sin comprobar.
+- [x] U5 — Cupos. Comprueba el máximo de correos por hora en Supabase (Rate Limits) y en Hostalia, y ajústalo a los registros previstos. Supabase permite 30 correos por hora. El cupo de Hostalia queda sin comprobar. [2026-12-31] Hostalia admite 1000 envíos por hora (soporte). DKIM activado.
 - [x] U6 — Base de datos. Con las migraciones en un commit, ejecuta `npm run db:push` en tu terminal, revisa que lista las cinco y confirma con `si`. Antes, mira en Authentication → Users si ya hay cuentas: quedarían pendientes y tendrían que pedir un enlace. Migraciones aplicadas por el usuario el 2026-12-30.
 - [x] U7 — ADR 0002: acéptalo o pide cambios. Aceptado el 2026-12-30.
