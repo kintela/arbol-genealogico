@@ -251,6 +251,10 @@ content_path = "./supabase/templates/enlace.html"
 subject = "Elige tu contraseña en Árbol genealógico"
 content_path = "./supabase/templates/enlace.html"
 
+[auth.email.template.recovery]
+subject = "Recupera tu contraseña en Árbol genealógico"
+content_path = "./supabase/templates/recuperacion.html"
+
 # Use a production-ready SMTP server
 # [auth.email.smtp]
 # enabled = true

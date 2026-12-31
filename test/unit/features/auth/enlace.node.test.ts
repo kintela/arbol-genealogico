@@ -24,6 +24,9 @@ let tareas: (() => Promise<void>)[];
 /** Ejecuta lo que se dejó para después de responder. */
 const despuesDeResponder = () => Promise.all(tareas.map((tarea) => tarea()));
 
+const anotarEnvio = async (request: Request) =>
+  envios.push({ url: new URL(request.url), cuerpo: (await request.json()) as Record<string, unknown> });
+
 beforeEach(() => {
   envios = [];
   tareas = [];
@@ -35,8 +38,13 @@ beforeEach(() => {
   server.use(
     http.get(`${AUTH}/health`, () => HttpResponse.json({})),
     http.post(`${SUPABASE}/rest/v1/rpc/estado_para_enlace`, () => HttpResponse.json("nueva")),
+    http.post(`${SUPABASE}/rest/v1/rpc/con_enlace_vigente`, () => HttpResponse.json(false)),
     http.post(`${AUTH}/otp`, async ({ request }) => {
-      envios.push({ url: new URL(request.url), cuerpo: (await request.json()) as Record<string, unknown> });
+      await anotarEnvio(request);
+      return HttpResponse.json({});
+    }),
+    http.post(`${AUTH}/recover`, async ({ request }) => {
+      await anotarEnvio(request);
       return HttpResponse.json({});
     }),
   );
@@ -92,6 +100,61 @@ describe("pedirEnlace desde «pedir otro enlace»", () => {
   });
 });
 
+/** A qué servicio de Auth ha ido cada envío, y adónde vuelve su enlace. */
+const enviosHechos = () =>
+  envios.map(({ url }) => ({ servicio: url.pathname.split("/").at(-1), vuelta: url.searchParams.get("redirect_to") }));
+
+describe("pedirEnlace al recuperar la contraseña", () => {
+  it.each([
+    ["completa", "recover"],
+    ["pendiente", "otp"],
+  ])("%s: envía a /%s, con vuelta a elegir-contrasena", async (estado, servicio) => {
+    conEstado(estado);
+
+    await pedirEnlace(EVA, "recuperacion");
+    await despuesDeResponder();
+
+    expect(enviosHechos()).toEqual([{ servicio, vuelta: `${APP}/elegir-contrasena` }]);
+  });
+
+  it.each(["nueva", "reciente"])("%s: la misma respuesta y no envía nada", async (estado) => {
+    conEstado(estado);
+
+    expect(await pedirEnlace(EVA, "recuperacion")).toEqual({ ok: true });
+    await despuesDeResponder();
+
+    expect(envios).toEqual([]);
+  });
+
+  it.each(["completa", "pendiente", "nueva", "reciente"])(
+    "%s: responde sin esperar a la comprobación ni al envío (RF-22)",
+    async (estado) => {
+      let soltar!: () => void;
+      const retenido = new Promise<void>((resolver) => (soltar = resolver));
+      let consultas = 0;
+      const retener = async () => {
+        await retenido;
+        return HttpResponse.json({});
+      };
+      server.use(
+        http.post(`${SUPABASE}/rest/v1/rpc/estado_para_enlace`, async () => {
+          consultas += 1;
+          await retenido;
+          return HttpResponse.json(estado);
+        }),
+        http.post(`${AUTH}/recover`, retener),
+        http.post(`${AUTH}/otp`, retener),
+      );
+
+      expect(await pedirEnlace(EVA, "recuperacion")).toEqual({ ok: true });
+      expect(consultas).toBe(0);
+
+      soltar();
+      await despuesDeResponder();
+    },
+  );
+});
+
 describe("la métrica de enlaces enviados", () => {
   it.each(["nueva", "pendiente"])("cuenta el envío a una cuenta %s, sin el email", async (estado) => {
     conEstado(estado);
@@ -103,10 +166,44 @@ describe("la métrica de enlaces enviados", () => {
   });
 });
 
+describe("la métrica de enlaces de recuperación (plan 3a)", () => {
+  const metricas = () => vi.mocked(trackBusinessMetric).mock.calls;
+
+  it.each([
+    [false, "no"],
+    [true, "si"],
+  ])("con un enlace vigente antes (%s), reenvio: %s", async (vigente, reenvio) => {
+    conEstado("completa");
+    server.use(
+      http.post(`${SUPABASE}/rest/v1/rpc/con_enlace_vigente`, () => HttpResponse.json(vigente || envios.length > 0)),
+    );
+
+    await pedirEnlace(EVA, "recuperacion");
+    await despuesDeResponder();
+
+    expect(metricas()).toEqual([["auth.enlace_enviado", 1, { cuenta: "completa", reenvio }]]);
+  });
+
+  it("si la consulta falla, se envía igual y se cuenta sin decir si es un reenvío", async () => {
+    conEstado("completa");
+    server.use(
+      http.post(`${SUPABASE}/rest/v1/rpc/con_enlace_vigente`, () =>
+        HttpResponse.json({ code: "PGRST301", message: "fallo" }, { status: 503 }),
+      ),
+    );
+
+    await pedirEnlace(EVA, "recuperacion");
+    await despuesDeResponder();
+
+    expect(envios).toHaveLength(1);
+    expect(metricas()).toEqual([["auth.enlace_enviado", 1, { cuenta: "completa" }]]);
+  });
+});
+
 /** Auth rechaza el envío como lo hace de verdad: el mensaje puede llevar el email. */
-const sinPoderEnviar = (status: number, error_code: string) =>
+const sinPoderEnviar = (status: number, error_code: string, servicio = "otp") =>
   server.use(
-    http.post(`${AUTH}/otp`, () =>
+    http.post(`${AUTH}/${servicio}`, () =>
       HttpResponse.json({ code: status, error_code, msg: `no se pudo enviar a ${EVA}` }, { status }),
     ),
   );
@@ -150,6 +247,36 @@ describe("cuando Auth dice que no por el minuto entre envíos", () => {
   });
 });
 
+describe("cuando el correo de recuperación no se puede enviar (RF-6)", () => {
+  it.each([
+    ["el servidor de correo falla", 500, "unexpected_failure", "AuthRetryableFetchError HTTP 500"],
+    ["el cupo de envíos está agotado", 429, "over_email_send_rate_limit", "over_email_send_rate_limit"],
+  ])("%s: la misma respuesta, y se reporta sin el email", async (_caso, status, codigo, motivo) => {
+    conEstado("completa");
+    sinPoderEnviar(status, codigo, "recover");
+
+    expect(await pedirEnlace(EVA, "recuperacion")).toEqual({ ok: true });
+    await despuesDeResponder();
+
+    expect(reportError).toHaveBeenCalledOnce();
+    const { error, contexto } = reportado();
+    expect({ code: error.code, message: error.message }).toEqual({ code: "auth.envio_de_enlace", message: motivo });
+    expect(contexto).toEqual({ feature: "auth" });
+    expect(trackBusinessMetric).not.toHaveBeenCalled();
+  });
+
+  it("«hace menos de 1 minuto» no se reporta", async () => {
+    const estados = ["completa", "reciente"];
+    server.use(http.post(`${SUPABASE}/rest/v1/rpc/estado_para_enlace`, () => HttpResponse.json(estados.shift())));
+    sinPoderEnviar(429, "over_email_send_rate_limit", "recover");
+
+    await pedirEnlace(EVA, "recuperacion");
+    await despuesDeResponder();
+
+    expect(reportError).not.toHaveBeenCalled();
+  });
+});
+
 describe("cuando no se puede saber el estado del email", () => {
   it("no envía nada y lo reporta con el código de la base de datos", async () => {
     server.use(
@@ -173,6 +300,7 @@ describe("cuando Auth no responde antes de contestar (plan P3)", () => {
   ])("%s: lo dice, lo reporta y no deja nada para después", async (_caso, respuesta) => {
     server.use(http.get(`${AUTH}/health`, respuesta));
 
+    expect(await pedirEnlace(EVA, "recuperacion")).toEqual({ ok: false, motivo: "sin_conexion" });
     expect(await pedirEnlace(EVA, "registro")).toEqual({ ok: false, motivo: "sin_conexion" });
 
     expect(tareas).toEqual([]);

@@ -34,6 +34,9 @@ vi.mock("@/shared/observability/report", () => ({ reportError: vi.fn(), canAskFe
 const AVISO =
   "Versión en pruebas: en las fichas usa solo datos ficticios. Tu email se guarda para darte acceso y todavía no se pueden borrar los datos.";
 
+const sinBuscar = { searchParams: Promise.resolve({}) };
+const DE_ARBOLES = { ...sinBuscar, params: Promise.resolve({}) };
+
 const montar = (pantalla: React.ReactNode) =>
   renderWithProviders(<PrivadoLayout params={Promise.resolve({})}>{pantalla}</PrivadoLayout>);
 
@@ -43,7 +46,7 @@ describe("/arboles", () => {
   });
 
   it("monta «Mis árboles» con el aviso y el cierre de sesión (RF-9, RF-33)", () => {
-    montar(<ArbolesPage />);
+    montar(<ArbolesPage {...DE_ARBOLES} />);
 
     expect(screen.getByRole("heading", { level: 1, name: "Mis árboles" })).toBeInTheDocument();
     expect(screen.getByRole("main")).toHaveTextContent("los árboles");
@@ -58,7 +61,7 @@ describe("/arboles mientras carga y si falla (RF-53)", () => {
       throw new Promise(() => {});
     });
 
-    montar(<ArbolesPage />);
+    montar(<ArbolesPage {...DE_ARBOLES} />);
 
     expect(await screen.findByText("Cargando tus árboles…")).toHaveAttribute("role", "status");
   });
@@ -71,13 +74,40 @@ describe("/arboles si no se pueden cargar (RF-53)", () => {
       throw new Error("sin base de datos");
     });
 
-    montar(<ArbolesPage />);
+    montar(<ArbolesPage {...DE_ARBOLES} />);
 
     expect(screen.getByRole("alert")).toHaveTextContent("Algo ha fallado");
     expect(screen.getByRole("button", { name: "Reintentar" })).toBeInTheDocument();
     expect(screen.queryByText(/no tienes ningún árbol/i)).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Crear árbol" })).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1, name: "Mis árboles" })).toBeInTheDocument();
+  });
+});
+
+describe("/arboles si no se pudieron cerrar las otras sesiones (RF-26)", () => {
+  const AVISO_DE_SESIONES = "No hemos podido cerrar las sesiones de otros dispositivos.";
+
+  beforeEach(() => {
+    vi.mocked(SeccionMisArboles).mockImplementation((() => <p>los árboles</p>) as unknown as typeof SeccionMisArboles);
+  });
+
+  const abrir = async (busqueda: Record<string, string | string[]>) =>
+    act(async () => void montar(<ArbolesPage {...DE_ARBOLES} searchParams={Promise.resolve(busqueda)} />));
+
+  it("lo avisa y ofrece repetir la recuperación", async () => {
+    await abrir({ aviso: "sesiones" });
+
+    expect(screen.getByRole("alert")).toHaveTextContent(AVISO_DE_SESIONES);
+    expect(screen.getByRole("alert")).toHaveTextContent("Repite la recuperación para volver a intentarlo.");
+    expect(screen.getByRole("link", { name: "Recuperar la contraseña" })).toHaveAttribute("href", "/recuperar-contrasena");
+    expect(screen.getByRole("main")).toHaveTextContent("los árboles");
+  });
+
+  it.each<Record<string, string | string[]>>([{}, { aviso: "otro" }, { aviso: ["sesiones", "sesiones"] }])("con %j no avisa de nada", async (busqueda) => {
+    await abrir(busqueda);
+
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Recuperar la contraseña" })).not.toBeInTheDocument();
   });
 });
 
@@ -103,7 +133,6 @@ describe("/arboles/nuevo", () => {
 });
 
 describe("las pantallas de un árbol", () => {
-  const sinBuscar = { searchParams: Promise.resolve({}) };
   const pintar = (props: object) => <p>{JSON.stringify(props)}</p>;
 
   beforeEach(() => {

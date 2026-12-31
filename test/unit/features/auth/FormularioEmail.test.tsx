@@ -1,13 +1,13 @@
 import { screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { pedirEnlaceAction, registrarseAction } from "@/features/auth/actions";
+import { pedirEnlaceAction, recuperarAction, registrarseAction } from "@/features/auth/actions";
 import { FormularioEmail } from "@/features/auth/FormularioEmail";
 import { trail } from "@/shared/observability/track";
 import { renderWithProviders } from "../../../utils/render";
 
 const visita = vi.hoisted(() => ({ id: "visita-1" }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ bfcacheId: visita.id }) }));
-vi.mock("@/features/auth/actions", () => ({ registrarseAction: vi.fn(), pedirEnlaceAction: vi.fn() }));
+vi.mock("@/features/auth/actions", () => ({ registrarseAction: vi.fn(), pedirEnlaceAction: vi.fn(), recuperarAction: vi.fn() }));
 vi.mock("@/shared/observability/track", () => ({ trail: vi.fn() }));
 vi.mock("@/shared/observability/report", () => ({ reportError: vi.fn() }));
 
@@ -17,6 +17,7 @@ const registrarme = () => screen.getByRole("button", { name: "Registrarme" });
 beforeEach(() => {
   vi.mocked(registrarseAction).mockResolvedValue({ ok: true });
   vi.mocked(pedirEnlaceAction).mockResolvedValue({ ok: true });
+  vi.mocked(recuperarAction).mockResolvedValue({ ok: true });
 });
 
 describe("registrarse", () => {
@@ -69,7 +70,7 @@ describe("sin conexión", () => {
   });
 });
 
-async function enviarEmail(peticion: "registro" | "reenvio", boton: string) {
+async function enviarEmail(peticion: "registro" | "reenvio" | "recuperacion", boton: string) {
   const vista = renderWithProviders(<FormularioEmail peticion={peticion} />);
   await vista.user.type(email(), "eva@example.com");
   await vista.user.click(screen.getByRole("button", { name: boton }));
@@ -110,6 +111,77 @@ describe("pedir otro enlace", () => {
     await user.click(registrarme());
 
     expect(trail).toHaveBeenCalledWith("auth", "Registrarse");
+  });
+});
+
+describe("recuperar la contraseña (003/RF-2)", () => {
+  it("usa su propia acción y «Revisa tu correo» dice que solo llega si hay cuenta", async () => {
+    await enviarEmail("recuperacion", "Enviarme el enlace");
+
+    expect(recuperarAction).toHaveBeenCalledOnce();
+    expect(pedirEnlaceAction).not.toHaveBeenCalled();
+    expect(trail).toHaveBeenCalledWith("auth", "Recuperar contraseña");
+    expect(screen.getByRole("heading", { level: 1, name: "Revisa tu correo" })).toHaveFocus();
+    expect(screen.getByText("El enlace solo llega si ese email tiene cuenta. Si no llega en unos minutos, puedes pedir otro.")).toBeInTheDocument();
+    expect(screen.queryByText(/no recibirás nada/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Iniciar sesión" })).toHaveAttribute("href", "/entrar");
+  });
+
+  it("desde «Revisa tu correo» se vuelve a este formulario (003/RF-13)", async () => {
+    const { user } = await enviarEmail("recuperacion", "Enviarme el enlace");
+
+    await user.click(screen.getByRole("button", { name: "Pedir otro enlace" }));
+
+    expect(screen.getByRole("heading", { level: 1, name: "Recuperar la contraseña" })).toBeInTheDocument();
+    expect(screen.getByText(/¿Recuerdas tu contraseña\?/)).toBeInTheDocument();
+    expect(email()).toHaveValue("");
+  });
+
+  async function escribir(valor: string) {
+    const vista = renderWithProviders(<FormularioEmail peticion="recuperacion" />);
+    await vista.user.type(email(), valor);
+    return { ...vista, enviar: screen.getByRole("button", { name: "Enviarme el enlace" }) };
+  }
+
+  it.each([
+    ["no_valido" as const, "ana@", "El email no tiene un formato válido."],
+    ["falta" as const, "   ", "Escribe tu email."],
+  ])("un email que no sirve (%s) lo dice en el campo y conserva lo escrito (003/RF-5)", async (motivo, valor, mensaje) => {
+    vi.mocked(recuperarAction).mockResolvedValue({ ok: false, motivo });
+    const { user, enviar } = await escribir(valor);
+
+    await user.click(enviar);
+
+    expect(email()).toHaveAccessibleDescription(mensaje);
+    expect(screen.queryByRole("heading", { name: "Revisa tu correo" })).not.toBeInTheDocument();
+    // Un `input type="email"` descarta los espacios de los extremos.
+    expect(email()).toHaveValue(valor.trim());
+  });
+
+  it("sin conexión lo dice, conserva el email y deja reintentar (003/RF-21)", async () => {
+    vi.mocked(recuperarAction).mockResolvedValueOnce({ ok: false, motivo: "sin_conexion" });
+    const { user, enviar } = await escribir("ana@example.com");
+
+    await user.click(enviar);
+
+    expect(screen.getByRole("alert")).toHaveTextContent("No hemos podido conectar. Comprueba tu conexión.");
+    expect(email()).toHaveValue("ana@example.com");
+
+    await user.click(screen.getByRole("button", { name: "Reintentar" }));
+
+    expect(recuperarAction).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole("heading", { level: 1, name: "Revisa tu correo" })).toBeInTheDocument();
+  });
+
+  it("dos pulsaciones seguidas piden el enlace una sola vez (003/RF-17)", async () => {
+    vi.mocked(recuperarAction).mockReturnValue(new Promise(() => {}));
+    const { user, enviar } = await escribir("ana@example.com");
+
+    await user.dblClick(enviar);
+
+    expect(recuperarAction).toHaveBeenCalledOnce();
+    expect(enviar).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("status")).toHaveTextContent("Enviando…");
   });
 });
 
