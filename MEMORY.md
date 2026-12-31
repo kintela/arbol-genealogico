@@ -4,11 +4,12 @@
 
 ## Estado actual del proyecto
 
-Cuentas con email y contraseña, un árbol propio por usuario y las fichas guardadas en Supabase, aislado por familia (specs 001 y 002). La spec 002 está publicada y probada en producción (2026-12-31), en `https://arbolgenealogico.kintela.es`.
+Cuentas con email y contraseña, un árbol propio por usuario y las fichas guardadas en Supabase, aislado por familia (specs 001 y 002), y recuperación de la contraseña (spec 003). La spec 002 está publicada y probada en producción (2026-12-31), en `https://arbolgenealogico.kintela.es`.
 
 ## Estado funcional actual
 
-- Cuentas (spec 002): registro pidiendo solo el email, contraseña elegida al abrir el enlace, inicio y cierre de sesión. Sin recuperación de contraseña (HU-21).
+- Cuentas (spec 002): registro pidiendo solo el email, contraseña elegida al abrir el enlace, inicio y cierre de sesión.
+- Recuperación de contraseña (spec 003): enlace de 1 hora en `/recuperar-contrasena`; al guardar se cierran las sesiones de los demás dispositivos.
 - Árboles (spec 002): «Mis árboles», 1 árbol propio por cuenta, cambiar su nombre; roles Propietario, Editor y Lector (aún sin invitaciones, HU-11).
 - Personas y progenitores (specs 001 y 002): fichas con fechas parciales; hasta 2 progenitores, sin ciclos y al menos 12 años mayores que el hijo; máximo 500 fichas por árbol. Sin borrado de fichas, árbol ni cuenta.
 
@@ -28,7 +29,7 @@ Cuentas con email y contraseña, un árbol propio por usuario y las fichas guard
 ## Modelo de datos actual
 
 - `public`: `arboles`, `miembros` (rol), `personas` y `filiaciones`, con RLS y permisos por columnas. Nadie puede borrar árboles, personas ni miembros.
-- `privado`: `cuentas` (completas) y `ajustes` (límite de árboles).
+- `privado`: `cuentas` (completas y hora del último envío), `ajustes` (límite de árboles) y la vista `enlaces_vigentes`.
 
 ## Integraciones actuales
 
@@ -44,7 +45,9 @@ Cuentas con email y contraseña, un árbol propio por usuario y las fichas guard
 
 - No se pueden borrar fichas, árbol ni cuenta (HU-19, HU-20, HU-22): aviso de datos ficticios en las pantallas.
 - Que no se revele quién tiene cuenta solo se garantiza a través de la app, no contra la API pública de Auth.
-- Tras cerrar sesión, un token ya copiado sirve hasta 1 hora contra la base de datos.
+- Tras cerrar sesión o recuperar la contraseña, un token ya copiado sirve hasta 1 hora contra la base de datos.
+- Quien pida enlaces cada minuto para un email puede estorbar su recuperación (riesgo aceptado, spec 003).
+- `public.enlace_vigente` ya no se usa: retirarla con otra migración cuando la spec 003 esté publicada.
 - Con una clave pública errónea parecería que no hay sesión, sin reporte desde `leerSesion`.
 - El foco del teclado se pierde al quitar un progenitor o al añadir el segundo.
 - Safari pide el nombre de usuario al guardar la contraseña: la pantalla de elegirla no conoce el email.
@@ -53,7 +56,7 @@ Cuentas con email y contraseña, un árbol propio por usuario y las fichas guard
 
 ## Trabajo en curso
 
-- Ninguno.
+- Spec 003 (#21): validada en local. En producción necesita la plantilla «Reset password», los ajustes de Auth y la migración (tareas U1 a U4), y probarla después (U5).
 
 ## Próximos pasos confirmados
 
