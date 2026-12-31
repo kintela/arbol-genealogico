@@ -111,6 +111,19 @@ Los números no indican orden: los RF añadidos después de la primera redacció
 ### Nombre del árbol en su pantalla
 - RF-54: MIENTRAS un miembro ve la lista de personas de un árbol, EL SISTEMA muestra el nombre del árbol, y el nuevo tras cambiarlo (HU-17). [Añadido el 2026-12-30, issue #18]
 
+## Cambios posteriores
+[Cambio 2026-12-31, issue #21] La [spec 003](../003-recuperar-contrasena/spec.md) (recuperar la contraseña) cambia lo siguiente. El resto sigue vigente; «003/RF-N» es su requisito RF-N.
+
+| Esta spec | Qué cambia |
+|---|---|
+| RF-5 y RF-35 (último enlace y 1 minuto entre envíos) | Los dos límites se comparten con los enlaces de recuperación del mismo email. «Pedir otro» desde el aviso de un enlace que no sirve sigue las reglas de la recuperación, así que una cuenta completa también recibe enlace (003/RF-13). Desde el inicio de sesión («no terminaste el registro») y el «Revisa tu correo» del registro, RF-35 no cambia |
+| RF-25 (sesión y rol en cada operación) | Una excepción: tras recuperar la contraseña, un acceso ya concedido en otro dispositivo puede seguir hasta 1 hora (003/RF-15). El rol se sigue comprobando en cada operación |
+| RF-33 y RF-34 (aviso y envíos en curso) | Se aplican también a las pantallas de la recuperación (003/RF-17 y 003/RF-18) |
+| RF-36 (duración de la sesión) | Dura hasta que el usuario la cierra o hasta que se guarda una contraseña con un enlace de recuperación en otro navegador o dispositivo (003/RF-15). RF-10 no cambia |
+| Caso límite «Contraseña olvidada» | Queda sin efecto: ya se puede recuperar |
+
+**Fallo corregido:** una cuenta pendiente que pedía otro enlace (RF-3 y RF-35) podía quedar como completa sin haber elegido contraseña, y ya no recibía más enlaces de registro. Ahora sigue pendiente hasta que se elige (003/RF-27). El usuario comprobó que en producción había 0 cuentas afectadas.
+
 ## Cambios sobre la spec 001
 La spec 001 sigue vigente salvo en lo siguiente:
 
@@ -299,7 +312,7 @@ Lo que no puede romperse nunca: el aislamiento entre árboles. Ante la duda (por
 - Privacidad: emails, contraseñas, códigos de los enlaces, nombres y fechas no aparecen en registros ni en telemetría.
 
 ## Casos límite
-- **Contraseña olvidada**: en esta versión no se puede recuperar. Quien la olvide pierde el acceso a su árbol hasta que exista HU-21. Es un riesgo que se acepta al aprobar esta spec.
+- **Contraseña olvidada**: en esta versión no se puede recuperar. Quien la olvide pierde el acceso a su árbol hasta que exista HU-21. Es un riesgo que se acepta al aprobar esta spec. [Cambio 2026-12-31, issue #21] Sin efecto: lo resuelve la spec 003.
 - **Abuso del registro abierto**: alguien puede pedir registros en masa, enviar correos no deseados a terceros o agotar el cupo de envíos, y con ello bloquear los registros de los demás. Solo lo frenan los límites de Supabase y el minuto entre envíos. Es un riesgo aceptado por el usuario; un captcha iría en otra spec.
 - **Registro con el email de otra persona**: le llega un correo que no pidió, y nada más: solo quien abre ese correo puede elegir la contraseña. El texto dice que se puede ignorar si no se ha pedido la cuenta.
 - **Abrir el enlace y no elegir contraseña**: la cuenta sigue pendiente. El mismo enlace sirve mientras no caduque; después, basta con registrarse otra vez o pedir otro.

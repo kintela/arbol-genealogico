@@ -209,3 +209,4 @@ Todo cambio funcional relevante (§4.1 de `docs/constitution.md`) parte de una H
 - 2026-12-28: se retiran HU-03 (Passkey) y HU-16 (email en cada inicio de sesión); sus números no se reutilizan.
 - 2026-12-29: HU-05 pasa de avisar a rechazar cuando el progenitor no puede ser al menos 12 años mayor que el hijo (issue #13).
 - 2026-12-29: HU-01 pide solo el email al registrarse y la contraseña se elige al abrir el enlace del correo; HU-17 permite al Propietario cambiar el nombre del árbol; se añaden HU-20 (borrar la cuenta), HU-21 (recuperar la contraseña) y HU-22 (borrar fichas) (issue #18).
+- 2026-12-31: HU-21 se detalla en la spec 003; se admite elegir como nueva la contraseña que ya se tenía, y en ese caso la anterior sigue sirviendo porque es la misma (issue #21).

@@ -2,7 +2,7 @@ import { http, HttpResponse } from "msw";
 import { cookies } from "next/headers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Contrasena } from "@/features/auth/domain/contrasena";
-import { completarCuenta, comprobarEnlace } from "@/features/auth/enlace";
+import { completarCuenta, comprobarEnlace, mirarEnlace } from "@/features/auth/enlace";
 import { reportError } from "@/shared/observability/report";
 import { trackBusinessMetric } from "@/shared/observability/track";
 import { server } from "../../../msw/server";
@@ -25,8 +25,8 @@ function conCookies(lista: { name: string; value: string }[]) {
   vi.mocked(cookies).mockResolvedValue({ getAll: () => lista, set: cookiesEscritas } as unknown as Awaited<ReturnType<typeof cookies>>);
 }
 
-const enlaceVigente = (vigente: boolean) =>
-  server.use(http.post(`${SUPABASE}/rest/v1/rpc/enlace_vigente`, () => HttpResponse.json(vigente)));
+const tipoDeEnlace = (tipo: "registro" | "recuperacion" | null) =>
+  server.use(http.post(`${SUPABASE}/rest/v1/rpc/tipo_de_enlace`, () => HttpResponse.json(tipo)));
 
 beforeEach(() => {
   peticiones = [];
@@ -34,7 +34,8 @@ beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "clave-publica-ficticia");
   vi.stubEnv("SUPABASE_SECRET_KEY", "clave-secreta-ficticia");
   conCookies([]);
-  enlaceVigente(true);
+  tipoDeEnlace("registro");
+  server.use(http.get(`${AUTH}/health`, () => HttpResponse.json({})));
   server.events.on("request:start", anotar);
 });
 afterEach(() => {
@@ -42,13 +43,16 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-describe("comprobarEnlace (RF-49)", () => {
-  it("con un enlace válido solo lo mira: no lo gasta ni toca las cookies", async () => {
-    expect(await comprobarEnlace(CODIGO)).toEqual({ ok: true });
+describe("comprobarEnlace (RF-8, RF-49)", () => {
+  it.each(["registro", "recuperacion"] as const)("con un enlace de %s dice su tipo y solo lo mira: no lo gasta ni toca las cookies", async (tipo) => {
+    tipoDeEnlace(tipo);
 
-    expect(peticiones).toEqual(["POST /rest/v1/rpc/enlace_vigente"]);
+    expect(await comprobarEnlace(CODIGO)).toEqual({ ok: true, tipo });
+
+    expect(peticiones).toHaveLength(2);
+    expect(peticiones).toEqual(expect.arrayContaining(["GET /auth/v1/health", "POST /rest/v1/rpc/tipo_de_enlace"]));
     expect(cookiesEscritas).not.toHaveBeenCalled();
-    expect(trackBusinessMetric).toHaveBeenCalledWith("auth.enlace_abierto", 1, { resultado: "valido" });
+    expect(trackBusinessMetric).toHaveBeenCalledWith("auth.enlace_abierto", 1, { resultado: "valido", tipo });
   });
 });
 
@@ -64,22 +68,60 @@ describe("un enlace que no sirve (RF-5)", () => {
     ["con una sesión iniciada", conSesionDeAna, true],
   ])("%s: lo dice, y si se puede ir a «Mis árboles»", async (_caso, preparar, conSesion) => {
     preparar();
-    enlaceVigente(false);
+    tipoDeEnlace(null);
 
     expect(await comprobarEnlace(CODIGO)).toEqual({ ok: false, motivo: "no_valido", conSesion });
 
     expect(cookiesEscritas).not.toHaveBeenCalled();
-    expect(trackBusinessMetric).toHaveBeenCalledWith("auth.enlace_abierto", 1, { resultado: "no_valido" });
+    expect(trackBusinessMetric).toHaveBeenCalledWith("auth.enlace_abierto", 1, { resultado: "no_valido", tipo: "desconocido" });
   });
 });
 
 describe("si no se puede comprobar el enlace", () => {
   it("lo reporta y no dice que no sirve", async () => {
-    server.use(http.post(`${SUPABASE}/rest/v1/rpc/enlace_vigente`, () => HttpResponse.json({ code: "PGRST301", message: "fallo" }, { status: 503 })));
+    server.use(http.post(`${SUPABASE}/rest/v1/rpc/tipo_de_enlace`, () => HttpResponse.json({ code: "PGRST301", message: "fallo" }, { status: 503 })));
 
     expect(await comprobarEnlace(CODIGO)).toEqual({ ok: false, motivo: "sin_conexion" });
 
     expect(vi.mocked(reportError).mock.calls[0]![0]).toMatchObject({ code: "auth.elegir_contrasena", message: "PGRST301" });
+    expect(trackBusinessMetric).not.toHaveBeenCalled();
+  });
+});
+
+describe("si Auth no responde al abrir, aunque la base de datos sí (RF-21, P10)", () => {
+  it.each(["registro", null] as const)("con un enlace de tipo %s, no dice si sirve y lo reporta", async (tipo) => {
+    tipoDeEnlace(tipo);
+    server.use(http.get(`${AUTH}/health`, () => HttpResponse.json({}, { status: 503 })));
+
+    expect(await comprobarEnlace(CODIGO)).toEqual({ ok: false, motivo: "sin_conexion" });
+
+    expect(vi.mocked(reportError).mock.calls[0]![0]).toMatchObject({ name: "HttpError", status: 503 });
+    expect(cookiesEscritas).not.toHaveBeenCalled();
+    expect(trackBusinessMetric).not.toHaveBeenCalled();
+  });
+});
+
+describe("si la red no llega a Auth al abrir (RF-21)", () => {
+  it("lo mismo: no hay conexión", async () => {
+    server.use(http.get(`${AUTH}/health`, () => HttpResponse.error()));
+
+    expect(await comprobarEnlace(CODIGO)).toEqual({ ok: false, motivo: "sin_conexion" });
+
+    expect(trackBusinessMetric).not.toHaveBeenCalled();
+  });
+});
+
+describe("si al abrir se rechaza por demasiados intentos (RF-24)", () => {
+  it.each([
+    ["Auth", () => http.get(`${AUTH}/health`, () => HttpResponse.json({}, { status: 429 }))],
+    ["la base de datos", () => http.post(`${SUPABASE}/rest/v1/rpc/tipo_de_enlace`, () => HttpResponse.json({}, { status: 429 }))],
+  ])("de %s: pide esperar, sin decir que no sirva, y lo reporta con severidad baja", async (_caso, limitado) => {
+    server.use(limitado());
+
+    expect(await comprobarEnlace(CODIGO)).toEqual({ ok: false, motivo: "limite" });
+
+    expect(vi.mocked(reportError).mock.calls.map(([error]) => error)).toEqual([expect.objectContaining({ name: "HttpError", status: 429 })]);
+    expect(cookiesEscritas).not.toHaveBeenCalled();
     expect(trackBusinessMetric).not.toHaveBeenCalled();
   });
 });
@@ -96,7 +138,7 @@ function authAcepta() {
   );
 }
 
-const completar = () => completarCuenta({ codigo: CODIGO, contrasena: NUEVA });
+const completar = async () => completarCuenta({ codigo: CODIGO, contrasena: NUEVA }, await mirarEnlace(CODIGO));
 
 describe("completarCuenta (RF-4)", () => {
   it("mira, gasta el enlace, guarda la contraseña y solo al final escribe las cookies", async () => {
@@ -105,7 +147,7 @@ describe("completarCuenta (RF-4)", () => {
     expect(await completar()).toEqual({ ok: true, destino: "/arboles" });
 
     expect(peticiones).toEqual([
-      "POST /rest/v1/rpc/enlace_vigente",
+      "POST /rest/v1/rpc/tipo_de_enlace",
       "POST /auth/v1/verify",
       "PUT /auth/v1/user",
       "GET /auth/v1/user",
@@ -122,11 +164,21 @@ const reportado = () => vi.mocked(reportError).mock.calls.map(([error]) => (erro
 
 describe("si el enlace caduca entre abrirlo y guardar (RF-5)", () => {
   it("ya no está vigente: no llama a Auth para gastarlo", async () => {
-    enlaceVigente(false);
+    tipoDeEnlace(null);
 
     expect(await completar()).toEqual({ ok: false, motivo: "no_valido", conSesion: false });
 
-    expect(peticiones).toEqual(["POST /rest/v1/rpc/enlace_vigente"]);
+    expect(peticiones).toEqual(["POST /rest/v1/rpc/tipo_de_enlace"]);
+    expect(cookiesEscritas).not.toHaveBeenCalled();
+  });
+
+  // Una cuenta completa no se «completa» otra vez: su contraseña se cambia por otro camino (P11).
+  it("un enlace de recuperación no sirve para completar el registro: no lo gasta", async () => {
+    tipoDeEnlace("recuperacion");
+
+    expect(await completar()).toEqual({ ok: false, motivo: "no_valido", conSesion: false });
+
+    expect(peticiones).toEqual(["POST /rest/v1/rpc/tipo_de_enlace"]);
     expect(cookiesEscritas).not.toHaveBeenCalled();
   });
 
@@ -141,7 +193,7 @@ describe("si el enlace caduca entre abrirlo y guardar (RF-5)", () => {
   });
 
   it("si no se puede saber si está vigente, no lo gasta", async () => {
-    server.use(http.post(`${SUPABASE}/rest/v1/rpc/enlace_vigente`, () => HttpResponse.json({ code: "PGRST301" }, { status: 503 })));
+    server.use(http.post(`${SUPABASE}/rest/v1/rpc/tipo_de_enlace`, () => HttpResponse.json({ code: "PGRST301" }, { status: 503 })));
 
     expect(await completar()).toEqual({ ok: false, motivo: "sin_conexion" });
 
@@ -182,5 +234,14 @@ describe("un fallo con el enlace ya gastado (P8)", () => {
 
     expect(reportado()).toHaveLength(1);
     expect(trackBusinessMetric).toHaveBeenCalledWith("auth.cuenta_completada");
+  });
+});
+
+describe("mirarEnlace (plan 003, P4)", () => {
+  it.each(["registro", "recuperacion", null] as const)("con un enlace de tipo %s lo dice, sin gastarlo", async (tipo) => {
+    tipoDeEnlace(tipo);
+
+    expect(await mirarEnlace(CODIGO)).toMatchObject({ tipo, error: null });
+    expect(peticiones).toEqual(["POST /rest/v1/rpc/tipo_de_enlace"]);
   });
 });

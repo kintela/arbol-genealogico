@@ -63,6 +63,9 @@ function Formulario() {
         <p role="status">{enCurso && "Entrando…"}</p>
       </form>
       <p>
+        ¿Has olvidado la contraseña? <Link href="/recuperar-contrasena" className="underline">Recuperar la contraseña</Link>
+      </p>
+      <p>
         ¿No terminaste el registro? <Link href="/pedir-enlace" className="underline">Pedir otro enlace</Link>
       </p>
       <p>

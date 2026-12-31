@@ -50,6 +50,15 @@ describe("el formulario de inicio de sesión", () => {
   });
 });
 
+describe("recuperar la contraseña (003/RF-1)", () => {
+  it("se ofrece a todos, aparte de pedir otro enlace de registro", () => {
+    renderWithProviders(<FormularioEntrar />);
+
+    expect(screen.getByRole("link", { name: "Recuperar la contraseña" })).toHaveAttribute("href", "/recuperar-contrasena");
+    expect(screen.getByRole("link", { name: "Pedir otro enlace" })).toHaveAttribute("href", "/pedir-enlace");
+  });
+});
+
 describe("campos vacíos o mal escritos (RF-50)", () => {
   it.each([
     ["falta" as const, "Escribe tu email."],

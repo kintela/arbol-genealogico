@@ -5,6 +5,7 @@ import PrivadoLayout from "@/app/(privado)/layout";
 import ElegirContrasenaPage from "@/app/(cuenta)/elegir-contrasena/page";
 import EntrarPage from "@/app/(cuenta)/entrar/page";
 import PedirEnlacePage from "@/app/(cuenta)/pedir-enlace/page";
+import RecuperarContrasenaPage from "@/app/(cuenta)/recuperar-contrasena/page";
 import RegistroPage from "@/app/(cuenta)/registro/page";
 import { renderWithProviders } from "../../utils/render";
 
@@ -14,7 +15,8 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ bfcacheId: "visita-1" })
 vi.mock("@/features/auth/actions", () => ({
   registrarseAction: vi.fn(),
   pedirEnlaceAction: vi.fn(),
-  comprobarEnlaceAction: vi.fn(async () => ({ ok: true })),
+  recuperarAction: vi.fn(),
+  comprobarEnlaceAction: vi.fn(async () => ({ ok: true, tipo: "registro" })),
 }));
 
 const AVISO =
@@ -37,6 +39,7 @@ describe("pantallas de la cuenta", () => {
     ["entrar", EntrarPage, "Iniciar sesión"],
     ["registro", RegistroPage, "Crear una cuenta"],
     ["pedir-enlace", PedirEnlacePage, "Pedir otro enlace"],
+    ["recuperar-contrasena", RecuperarContrasenaPage, "Recuperar la contraseña"],
   ])("/%s monta su formulario, con el aviso de la versión en pruebas", (_ruta, Page, titulo) => {
     renderWithProviders(
       <CuentaLayout params={Promise.resolve({})}>

@@ -20,4 +20,12 @@ export const MENSAJES_DE_ENTRADA = {
 
 export const FALTA_LA_CONTRASENA_AL_ENTRAR = "Escribe tu contraseña.";
 
+export const SIN_GUARDAR = "No se ha podido guardar la contraseña. La de antes sigue igual. Vuelve a intentarlo.";
+
+export const SIN_CONFIRMAR =
+  "No hemos podido confirmar si la contraseña ha cambiado. Vuelve a intentarlo o prueba a iniciar sesión con la nueva.";
+
 export const SESION_SIN_CERRAR = "No hemos podido cerrar la sesión: puede que siga abierta. Comprueba tu conexión.";
+
+export const SESIONES_SIN_CERRAR =
+  "No hemos podido cerrar las sesiones de otros dispositivos. Repite la recuperación para volver a intentarlo.";

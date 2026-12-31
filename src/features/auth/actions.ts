@@ -4,7 +4,8 @@ import { leerCampo, leerTexto } from "@/shared/utils/formulario";
 import { rutaDeVuelta } from "@/shared/utils/rutas";
 import { validarContrasena } from "./domain/contrasena";
 import { validarEmail } from "./domain/email";
-import { completarCuenta, comprobarEnlace, type Peticion, pedirEnlace } from "./enlace";
+import { completarCuenta, comprobarEnlace, mirarEnlace, type Peticion, pedirEnlace } from "./enlace";
+import { cambiarContrasena } from "./recuperacion";
 import { cerrarSesion, iniciarSesion } from "./sesion";
 
 async function conEmail(datos: FormData, peticion: Peticion) {
@@ -20,14 +21,21 @@ export async function pedirEnlaceAction(datos: FormData) {
   return conEmail(datos, "reenvio");
 }
 
+export async function recuperarAction(datos: FormData) {
+  return conEmail(datos, "recuperacion");
+}
+
 export async function comprobarEnlaceAction(codigo: unknown) {
   return comprobarEnlace(leerTexto(codigo));
 }
 
 /** La contraseña se valida antes de mirar el enlace: una que no sirve no puede gastarlo (RF-46). */
-export async function completarCuentaAction(codigo: unknown, datos: FormData) {
+export async function elegirContrasenaAction(codigo: unknown, datos: FormData) {
   const resultado = validarContrasena(leerCampo(datos, "contrasena"), leerCampo(datos, "repeticion"));
-  return resultado.ok ? completarCuenta({ codigo: leerTexto(codigo), contrasena: resultado.contrasena }) : resultado;
+  if (!resultado.ok) return resultado;
+  const enlace = { codigo: leerTexto(codigo), contrasena: resultado.contrasena };
+  const mirada = await mirarEnlace(enlace.codigo);
+  return mirada.tipo === "registro" ? completarCuenta(enlace, mirada) : cambiarContrasena(enlace, mirada);
 }
 
 export async function iniciarSesionAction(volver: unknown, datos: FormData) {

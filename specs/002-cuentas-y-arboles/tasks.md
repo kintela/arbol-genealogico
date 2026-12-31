@@ -25,6 +25,7 @@ Reglas comunes:
   - Tests (en orden): registrada es pendiente → elegir contraseña la completa → contraseña puesta al crearla sigue pendiente → los cuatro estados, con 30 y 61 segundos → vigencia a 59 y 61 minutos → código vacío, alterado o de cuenta completa → la clave pública no puede llamar a las dos funciones
   - Hecho cuando: esos tests están en verde y la cabecera explica cómo revertir.
   - Hecha (2026-12-29): `test:integration` 31/31, `npm test` 374/374, `test:coverage`, `lint`, `typecheck` y `snyk code test` (0 hallazgos) en verde. `db:types` necesitó `SUPABASE_DB_PASSWORD=postgres` delante.
+  - Corregida (2026-12-31, #21): el trigger daba por completa una cuenta pendiente que pedía otro enlace. Se arregla en la migración `recuperar_contrasena`, con su test en `cuentas.test.ts` (spec 003, RF-27).
 
 - [x] T3 — Árboles, miembros, personas y filiaciones, con sus permisos · Plan: 2 (Tablas), P15 a P17 · RF: RF-21, RF-22, RF-24, RF-28, RF-29, RF-43, RF-44, RF-45
   - Ficheros: migración `crear_arboles`, tipos, `test/integration/bd/aislamiento.test.ts`

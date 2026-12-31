@@ -37,6 +37,10 @@ describe("destinoDelProxy: método, ruta y sesión (RF-11, RF-37)", () => {
     ["GET", "/entrar", "?volver=%2Farboles%2Fa1", "abierta", "/arboles"],
     ["GET", "/registro", "", "abierta", "/arboles"],
     ["GET", "/elegir-contrasena", "", "abierta", null],
+    // La recuperación, con o sin sesión (003/RF-16)
+    ["GET", "/elegir-contrasena", "", "cerrada", null],
+    ["GET", "/recuperar-contrasena", "", "abierta", null],
+    ["GET", "/recuperar-contrasena", "", "cerrada", null],
     // Los enlaces de la spec 001: primero se pide la sesión (RF-11)
     ["GET", "/personas/p1", "", "cerrada", "/entrar?volver=%2Fpersonas%2Fp1"],
     ["GET", "/personasx", "", "cerrada", null],

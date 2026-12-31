@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import { comprobarEnlaceAction, cerrarSesionAction, completarCuentaAction, iniciarSesionAction, pedirEnlaceAction, registrarseAction } from "@/features/auth/actions";
-import { completarCuenta, comprobarEnlace, pedirEnlace } from "@/features/auth/enlace";
+import { comprobarEnlaceAction, cerrarSesionAction, elegirContrasenaAction, iniciarSesionAction, pedirEnlaceAction, recuperarAction, registrarseAction } from "@/features/auth/actions";
+import { completarCuenta, comprobarEnlace, mirarEnlace, pedirEnlace } from "@/features/auth/enlace";
+import { cambiarContrasena } from "@/features/auth/recuperacion";
 import { cerrarSesion, iniciarSesion } from "@/features/auth/sesion";
 
-vi.mock("@/features/auth/enlace", () => ({ pedirEnlace: vi.fn(), comprobarEnlace: vi.fn(), completarCuenta: vi.fn() }));
+vi.mock("@/features/auth/enlace", () => ({ pedirEnlace: vi.fn(), comprobarEnlace: vi.fn(), completarCuenta: vi.fn(), mirarEnlace: vi.fn() }));
+vi.mock("@/features/auth/recuperacion", () => ({ cambiarContrasena: vi.fn() }));
 vi.mock("@/features/auth/sesion", () => ({ iniciarSesion: vi.fn(), cerrarSesion: vi.fn() }));
 
 function formulario(email: string): FormData {
@@ -23,10 +25,22 @@ describe("registrarseAction", () => {
   });
 });
 
+describe("recuperarAction (RF-5)", () => {
+  it.each([
+    ["ana@", "no_valido"],
+    ["", "falta"],
+    ["   ", "falta"],
+  ])("con «%s» indica el motivo y no llama a nada", async (email, motivo) => {
+    expect(await recuperarAction(formulario(email))).toEqual({ ok: false, motivo });
+    expect(pedirEnlace).not.toHaveBeenCalled();
+  });
+});
+
 describe("las acciones con un email válido", () => {
   it.each([
     ["registrarseAction", registrarseAction, "registro"],
     ["pedirEnlaceAction", pedirEnlaceAction, "reenvio"],
+    ["recuperarAction", recuperarAction, "recuperacion"],
   ])("%s pide el enlace con el email normalizado", async (_nombre, accion, peticion) => {
     vi.mocked(pedirEnlace).mockResolvedValue({ ok: true });
 
@@ -47,28 +61,44 @@ describe("comprobarEnlaceAction", () => {
     ["codigo-ficticio", "codigo-ficticio"],
     [{ otra: "cosa" }, ""],
   ])("comprueba el código %j como texto", async (recibido, codigo) => {
-    vi.mocked(comprobarEnlace).mockResolvedValue({ ok: true });
+    vi.mocked(comprobarEnlace).mockResolvedValue({ ok: true, tipo: "registro" });
 
-    expect(await comprobarEnlaceAction(recibido)).toEqual({ ok: true });
+    expect(await comprobarEnlaceAction(recibido)).toEqual({ ok: true, tipo: "registro" });
     expect(comprobarEnlace).toHaveBeenCalledWith(codigo);
   });
 });
 
-describe("completarCuentaAction (RF-46)", () => {
+describe("elegirContrasenaAction (RF-10, RF-46)", () => {
   it.each([
     [contrasenas("robles"), "contrasena", "corta"],
     [contrasenas(""), "contrasena", "falta"],
     [contrasenas("robles-1867", "robles-1876"), "repeticion", "no_coinciden"],
   ])("una contraseña no válida no llega a gastar el enlace (%#)", async (datos, campo, motivo) => {
-    expect(await completarCuentaAction("codigo-ficticio", datos)).toEqual({ ok: false, campo, motivo });
+    expect(await elegirContrasenaAction("codigo-ficticio", datos)).toEqual({ ok: false, campo, motivo });
+    expect(mirarEnlace).not.toHaveBeenCalled();
     expect(completarCuenta).not.toHaveBeenCalled();
+    expect(cambiarContrasena).not.toHaveBeenCalled();
   });
 
-  it("con una válida completa la cuenta, sin recortarla", async () => {
+  it("con una válida y un enlace de registro completa la cuenta, sin recortarla", async () => {
+    const mirada = { tipo: "registro" as const, error: null, status: 200 };
+    vi.mocked(mirarEnlace).mockResolvedValue(mirada);
     vi.mocked(completarCuenta).mockResolvedValue({ ok: true, destino: "/arboles" });
 
-    expect(await completarCuentaAction("codigo-ficticio", contrasenas(" robles-1867 "))).toEqual({ ok: true, destino: "/arboles" });
-    expect(completarCuenta).toHaveBeenCalledWith({ codigo: "codigo-ficticio", contrasena: " robles-1867 " });
+    expect(await elegirContrasenaAction("codigo-ficticio", contrasenas(" robles-1867 "))).toEqual({ ok: true, destino: "/arboles" });
+    expect(completarCuenta).toHaveBeenCalledWith({ codigo: "codigo-ficticio", contrasena: " robles-1867 " }, mirada);
+    expect(mirarEnlace).toHaveBeenCalledWith("codigo-ficticio");
+    expect(cambiarContrasena).not.toHaveBeenCalled();
+  });
+
+  it("si el enlace no es de registro, cambia la contraseña", async () => {
+    const mirada = { tipo: "recuperacion" as const, error: null, status: 200 };
+    vi.mocked(mirarEnlace).mockResolvedValue(mirada);
+    vi.mocked(cambiarContrasena).mockResolvedValue({ ok: true, destino: "/arboles" });
+
+    expect(await elegirContrasenaAction("codigo-ficticio", contrasenas(" encina-1901 "))).toEqual({ ok: true, destino: "/arboles" });
+    expect(cambiarContrasena).toHaveBeenCalledWith({ codigo: "codigo-ficticio", contrasena: " encina-1901 " }, mirada);
+    expect(completarCuenta).not.toHaveBeenCalled();
   });
 });
 

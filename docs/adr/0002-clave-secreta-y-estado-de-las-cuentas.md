@@ -64,3 +64,10 @@ nunca si un email tiene cuenta (RF-3 y RF-35). Supabase Auth guarda las cuentas 
 - Si Supabase ofrece el estado de la cuenta o la vigencia de un enlace sin leer `auth.users`.
 - Si aparece otro uso para la clave secreta, por ejemplo las invitaciones (HU-11).
 - Si el abuso del registro o los envíos perdidos obligan a usar una cola.
+
+## Nota (2026-12-31, spec 003, #21)
+
+La decisión no cambia; se amplía su uso. La clave secreta llama además a `tipo_de_enlace` y
+`con_enlace_vigente` (solo `service_role`), y `enlace_vigente` queda sin uso, pendiente de retirar.
+La recuperación de contraseña no usa la API de administración: gasta el enlace y cambia la contraseña
+con la sesión del propio usuario.

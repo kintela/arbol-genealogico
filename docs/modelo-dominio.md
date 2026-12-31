@@ -47,7 +47,7 @@ erDiagram
 
 ## Tablas internas (esquema `privado`, fuera de la API)
 
-- `privado.cuentas` (usuario_id, completada_en): la cuenta está completa cuando ha elegido contraseña (spec 002).
+- `privado.cuentas` (usuario_id, completada_en, ultimo_envio_en): la cuenta está completa cuando ha elegido contraseña (spec 002); `ultimo_envio_en` conserva la hora del último correo, que Auth borra al cambiar la contraseña (spec 003).
 - `privado.ajustes` (limite_arboles_propios): el límite configurable de árboles propios.
 
 `arboles.propietario_id` no se puede leer desde la API: el rol de cada cuenta sale de `miembros`.
