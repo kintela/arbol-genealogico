@@ -10,6 +10,7 @@ import { trackBusinessMetric } from "@/shared/observability/track";
 import { fetchJson } from "@/shared/services/http";
 import type { Contrasena } from "./domain/contrasena";
 import type { Email } from "./domain/email";
+import { motivoDe } from "./motivo";
 
 export type Peticion = "registro" | "reenvio";
 
@@ -35,13 +36,13 @@ async function esEsperaEntreEnvios(envio: Envio, codigo: string | undefined): Pr
 /** Corre después de responder: nada de lo que pase aquí llega a quien pide el enlace (RF-3, RF-47). */
 async function enviar(envio: Envio): Promise<void> {
   const { cliente, email, peticion, vuelta } = envio;
-  const { data: estado, error: sinEstado } = await consultarEstado(envio);
-  if (sinEstado) return reportar(ENVIO, sinEstado.code);
+  const { data: estado, error: sinEstado, status } = await consultarEstado(envio);
+  if (sinEstado) return reportar(ENVIO, motivoDe(sinEstado, status));
   if (!SE_ENVIA_A[peticion].has(estado)) return;
   const { error } = await cliente.auth.signInWithOtp({ email, options: { emailRedirectTo: vuelta } });
   if (!error) return trackBusinessMetric("auth.enlace_enviado", 1, { cuenta: estado });
   if (await esEsperaEntreEnvios(envio, error.code)) return;
-  reportar(ENVIO, error.code ?? error.name);
+  reportar(ENVIO, motivoDe(error, error.status));
 }
 
 /** Solo el código: el mensaje de Supabase puede llevar el email. */
@@ -88,9 +89,9 @@ async function noValido() {
 
 /** `null` si el enlace sirve; si no, qué contestar. Mirarlo no lo gasta. */
 async function porQueNoSirve(cliente: Cliente, codigo: string) {
-  const { data: vigente, error } = await cliente.rpc("enlace_vigente", { codigo });
+  const { data: vigente, error, status } = await cliente.rpc("enlace_vigente", { codigo });
   if (error) {
-    reportar(GUARDADO, error.code);
+    reportar(GUARDADO, motivoDe(error, status));
     return SIN_CONEXION;
   }
   return vigente ? null : noValido();
@@ -105,19 +106,19 @@ export async function comprobarEnlace(codigo: string) {
   return rechazo ?? { ok: true as const };
 }
 
-const codigoDeError = (error: AuthError): string => error.code ?? error.name;
+const motivoDeAuth = (error: AuthError): string => motivoDe(error, error.status);
 
 /** Gasta el enlace y guarda la contraseña con el cliente sin cookies. */
 async function guardarContrasena(cliente: Cliente, codigo: string, contrasena: Contrasena) {
   const { data, error } = await cliente.auth.verifyOtp({ token_hash: codigo, type: "email" });
   if (error) {
     if (esRechazoDeAuth(error)) return noValido();
-    reportar(GUARDADO, codigoDeError(error));
+    reportar(GUARDADO, motivoDeAuth(error));
     return SIN_CONEXION;
   }
   const { error: sinGuardar } = await cliente.auth.updateUser({ password: contrasena });
   if (sinGuardar) {
-    reportar(GUARDADO, codigoDeError(sinGuardar));
+    reportar(GUARDADO, motivoDeAuth(sinGuardar));
     return { ok: false as const, motivo: "no_guardada" as const };
   }
   return { ok: true as const, sesion: data.session! };
@@ -127,7 +128,7 @@ async function guardarContrasena(cliente: Cliente, codigo: string, contrasena: C
 async function iniciarSesionCon(sesion: Session): Promise<"/arboles" | "/entrar"> {
   const { error } = await (await createClient()).auth.setSession(sesion);
   if (!error) return "/arboles";
-  reportar(GUARDADO, codigoDeError(error));
+  reportar(GUARDADO, motivoDeAuth(error));
   return "/entrar";
 }
 

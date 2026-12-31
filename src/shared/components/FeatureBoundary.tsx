@@ -2,7 +2,9 @@
 
 import { unstable_rethrow } from "next/navigation";
 import { Component, startTransition, type ErrorInfo, type ReactNode } from "react";
+import { classifyError, factsOf } from "@/shared/observability/errors";
 import { reportError } from "@/shared/observability/report";
+import { estaSaliendo } from "@/shared/utils/salida";
 import { ErrorFallback } from "./ErrorFallback";
 
 type Props = { feature: string; children: ReactNode; fallback?: ReactNode; onRetry?: () => void };
@@ -20,6 +22,8 @@ export class FeatureBoundary extends Component<Props, State> {
   }
 
   override componentDidCatch(error: Error, info: ErrorInfo) {
+    // Al salir de la página, un fallo de red es la descarga que el propio navegador corta
+    if (estaSaliendo() && classifyError(factsOf(error)).type === "network") return;
     const eventId = reportError(error, { feature: this.props.feature, componentStack: info.componentStack ?? undefined });
     this.setState({ eventId });
   }

@@ -7,6 +7,7 @@ import { reportError } from "@/shared/observability/report";
 import { trackBusinessMetric } from "@/shared/observability/track";
 import { HttpError } from "@/shared/services/http";
 import type { Email } from "./domain/email";
+import { motivoDe } from "./motivo";
 
 /** Lo mínimo que tarda un fallo: así el tiempo no distingue si la cuenta existe (plan 002, P10). */
 const ESPERA_MINIMA_DE_UN_FALLO_MS = 1_000;
@@ -20,29 +21,28 @@ const DE_CREDENCIALES = new Set(["invalid_credentials", "email_not_confirmed", "
 type Cliente = Awaited<ReturnType<typeof createAdminClient>>;
 type Fallo = { motivo: "credenciales" | "limite" } | { motivo: "sin_conexion"; codigo: string };
 
-const codigoDeError = (error: AuthError): string => error.code ?? error.name;
 const sinConexion = (codigo: string): Fallo => ({ motivo: "sin_conexion", codigo });
 
 function falloDe(error: AuthError): Fallo {
   if (error.status === CUPO_AGOTADO) return { motivo: "limite" };
-  return DE_CREDENCIALES.has(codigoDeError(error)) ? { motivo: "credenciales" } : sinConexion(codigoDeError(error));
+  return DE_CREDENCIALES.has(error.code ?? "") ? { motivo: "credenciales" } : sinConexion(motivoDe(error, error.status));
 }
 
 /** La sesión que Auth abre con esas credenciales, solo si la cuenta está completa (RF-8). */
 async function abrirSesion(cliente: Cliente, email: Email, contrasena: string): Promise<{ sesion: Session } | Fallo> {
   const { data, error } = await cliente.auth.signInWithPassword({ email, password: contrasena });
   if (error) return falloDe(error);
-  const { data: completa, error: sinComprobar } = await cliente.rpc("mi_cuenta_completa");
+  const { data: completa, error: sinComprobar, status } = await cliente.rpc("mi_cuenta_completa");
   if (completa) return { sesion: data.session };
   // La sesión recién abierta no debe quedar viva: puede ser de una contraseña puesta con una petición directa.
   await cliente.auth.admin.signOut(data.session.access_token, "local");
-  return sinComprobar ? sinConexion(sinComprobar.code) : { motivo: "credenciales" };
+  return sinComprobar ? sinConexion(motivoDe(sinComprobar, status)) : { motivo: "credenciales" };
 }
 
 /** Las cookies se escriben al final, cuando ya se sabe que se puede entrar. */
 async function entrar(sesion: Session): Promise<Fallo | null> {
   const { error } = await (await createClient()).auth.setSession(sesion);
-  return error ? sinConexion(codigoDeError(error)) : null;
+  return error ? sinConexion(motivoDe(error, error.status)) : null;
 }
 
 /** Solo el código: el mensaje de Supabase puede llevar el email. Los rechazos esperados no se reportan. */
