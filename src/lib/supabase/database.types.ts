@@ -97,7 +97,10 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "crear_arbol":
+            "con_enlace_vigente":
+{ Args: { "email": string }; Returns: boolean
+                           },
+"crear_arbol":
 { Args: { "nombre": string }; Returns: string
                            },
 "enlace_vigente":
@@ -111,6 +114,9 @@ isOneToOne: false
                            },
 "mi_cuenta_completa":
 { Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"tipo_de_enlace":
+{ Args: { "codigo": string }; Returns: string
                            }
           }
           Enums: {

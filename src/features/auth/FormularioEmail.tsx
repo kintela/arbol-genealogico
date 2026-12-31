@@ -6,19 +6,28 @@ import { useState, type FormEvent } from "react";
 import { Campo } from "@/shared/components/Campo";
 import { useEnvio } from "@/shared/hooks/useEnvio";
 import { trail } from "@/shared/observability/track";
-import { pedirEnlaceAction, registrarseAction } from "./actions";
-import type { Peticion } from "./enlace";
+import { pedirEnlaceAction, recuperarAction, registrarseAction } from "./actions";
 import { RevisaTuCorreo } from "./RevisaTuCorreo";
 import { MENSAJES_DE_EMAIL, SIN_CONEXION } from "./textos";
 
+const YA_TIENES = "¿Ya tienes cuenta?";
+const ENVIARME = "Enviarme el enlace";
+
 const PANTALLAS = {
-  registro: { titulo: "Crear una cuenta", boton: "Registrarme", paso: "Registrarse", accion: registrarseAction },
-  reenvio: { titulo: "Pedir otro enlace", boton: "Enviarme el enlace", paso: "Pedir enlace", accion: pedirEnlaceAction },
+  registro: { titulo: "Crear una cuenta", boton: "Registrarme", paso: "Registrarse", accion: registrarseAction, pregunta: YA_TIENES },
+  reenvio: { titulo: "Pedir otro enlace", boton: ENVIARME, paso: "Pedir enlace", accion: pedirEnlaceAction, pregunta: YA_TIENES },
+  recuperacion: {
+    titulo: "Recuperar la contraseña",
+    boton: ENVIARME,
+    paso: "Recuperar contraseña",
+    accion: recuperarAction,
+    pregunta: "¿Recuerdas tu contraseña?",
+  },
 };
 
-type Props = { peticion: Peticion };
+type Props = { peticion: keyof typeof PANTALLAS };
 
-/** Registrarse y pedir otro enlace: las dos pantallas solo piden el email y responden lo mismo. */
+/** Registrarse, pedir otro enlace y recuperar la contraseña: solo piden el email y no revelan si tiene cuenta. */
 export function FormularioEmail({ peticion }: Props) {
   // Next conserva las páginas visitadas: cada visita nueva empieza de cero.
   const { bfcacheId } = useRouter();
@@ -26,7 +35,7 @@ export function FormularioEmail({ peticion }: Props) {
 }
 
 function Formulario({ peticion }: Props) {
-  const { titulo, boton, paso, accion } = PANTALLAS[peticion];
+  const { titulo, boton, paso, accion, pregunta } = PANTALLAS[peticion];
   const { enCurso, fallo, enviar } = useEnvio("auth");
   const [error, setError] = useState<string>();
   const [sinRespuesta, setSinRespuesta] = useState(false);
@@ -46,7 +55,10 @@ function Formulario({ peticion }: Props) {
     });
   }
 
-  if (enviado) return <RevisaTuCorreo alPedirOtro={peticion === "reenvio" ? () => setEnviado(false) : undefined} />;
+  if (enviado) {
+    const alPedirOtro = peticion === "registro" ? undefined : () => setEnviado(false);
+    return <RevisaTuCorreo recuperacion={peticion === "recuperacion"} alPedirOtro={alPedirOtro} />;
+  }
 
   return (
     <section className="flex flex-col items-start gap-4">
@@ -65,7 +77,7 @@ function Formulario({ peticion }: Props) {
         <p role="status">{enCurso && "Enviando…"}</p>
       </form>
       <p>
-        ¿Ya tienes cuenta? <Link href="/entrar" className="underline">Iniciar sesión</Link>
+        {pregunta} <Link href="/entrar" className="underline">Iniciar sesión</Link>
       </p>
     </section>
   );
