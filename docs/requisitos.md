@@ -201,6 +201,7 @@ Todo cambio funcional relevante (§4.1 de `docs/constitution.md`) parte de una H
 - Landing Page
 - SEO
 - Añadir mas de una foto por persona
+- PWA
 
 ### Registro de cambios
 
