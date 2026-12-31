@@ -56,7 +56,7 @@ Cuentas con email y contraseña, un árbol propio por usuario y las fichas guard
 
 ## Trabajo en curso
 
-- Spec 003 (#21): validada en local. En producción necesita la plantilla «Reset password», los ajustes de Auth y la migración (tareas U1 a U4), y probarla después (U5).
+- Spec 003 (#21): publicada. Plantilla «Reset password» y migración aplicadas por el responsable (2026-12-31). Pendientes: revisar los ajustes de Auth y el cupo de correos (U2 y U3) y probar en producción (U5).
 
 ## Próximos pasos confirmados
 
