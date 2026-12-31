@@ -4,7 +4,7 @@
 
 ## Estado actual del proyecto
 
-Cuentas con email y contraseña, un árbol propio por usuario y las fichas guardadas en Supabase, aislado por familia (specs 001 y 002). La spec 002 está publicada (2026-12-30); falta probar el registro con un correo real (V3).
+Cuentas con email y contraseña, un árbol propio por usuario y las fichas guardadas en Supabase, aislado por familia (specs 001 y 002). La spec 002 está publicada y probada en producción (2026-12-31), en `https://arbolgenealogico.kintela.es`.
 
 ## Estado funcional actual
 
@@ -32,7 +32,7 @@ Cuentas con email y contraseña, un árbol propio por usuario y las fichas guard
 
 ## Integraciones actuales
 
-- Supabase (base de datos y autenticación; correo con SMTP propio de Hostalia, `info@kintela.es`).
+- Supabase (base de datos y autenticación; correo con SMTP propio de Hostalia, `info@kintela.es` por `smtp.servidor-correo.net:587`; `smtp.kintela.es` no vale por el certificado).
 - Sentry (observabilidad; org y proyecto en las variables `SENTRY_ORG` y `SENTRY_PROJECT` de Vercel).
 - Vercel (despliegue).
 
@@ -47,11 +47,11 @@ Cuentas con email y contraseña, un árbol propio por usuario y las fichas guard
 - Tras cerrar sesión, un token ya copiado sirve hasta 1 hora contra la base de datos.
 - Con una clave pública errónea parecería que no hay sesión, sin reporte desde `leerSesion`.
 - El foco del teclado se pierde al quitar un progenitor o al añadir el segundo.
+- Si Supabase rechaza una petición sin código de error (p. ej. clave inválida), el informe de Sentry llega sin motivo.
 
 ## Trabajo en curso
 
-- Spec 002 (#18): pendiente la prueba del correo real en producción (V3).
-- El dominio `arbolgenealogico.kintela.es` tiene el CNAME creado en Hostalia, sin publicar todavía en el DNS; mientras, `arbol-genealogico-inky.vercel.app`.
+- Ninguno.
 
 ## Próximos pasos confirmados
 
