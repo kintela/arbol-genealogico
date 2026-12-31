@@ -116,12 +116,12 @@ Los agentes no las hacen. Los nombres del panel de Supabase pueden variar algo.
   - Hecho cuando: el usuario da la implementación por validada.
   - Hecha (2026-12-31): el usuario probó en local y dio la implementación por validada.
 - [x] U1 — Correo. En Authentication → Emails, plantilla «Reset password»: pega el asunto de `supabase/config.toml` y el contenido de `supabase/templates/recuperacion.html`. Sin esto, el enlace no funciona.
-- [ ] U2 — Seguridad. En Authentication, comprueba:
+- [x] U2 — Seguridad. En Authentication, comprueba:
   - Caducidad del acceso (JWT): 3600 segundos.
   - Desactivadas: verificación reciente para cambiar la contraseña («Secure password change»), contraseña actual obligatoria, protección de contraseñas filtradas y aviso por correo de contraseña cambiada.
   - Caducidad del correo, 3600 segundos; intervalo mínimo entre correos, 60 segundos.
   - En las direcciones de redirección permitidas no hay comodines amplios (p. ej. `*.vercel.app`): el enlace del correo, que cambia contraseñas, vuelve solo a ellas.
-- [ ] U3 — Cupo. Comprueba que el máximo de correos por hora de Supabase (30 el 2026-12-30) alcanza para registros y recuperaciones.
+- [x] U3 — Cupo. Comprueba que el máximo de correos por hora de Supabase (30 el 2026-12-30) alcanza para registros y recuperaciones.
 - [x] U4 — Base de datos. Con la migración en un commit, ejecuta `npm run db:push`, revisa que lista solo `recuperar_contrasena` y confirma. La versión publicada sigue funcionando con ella.
 
 No hay que añadir direcciones de redirección ni variables en Vercel.
