@@ -145,7 +145,7 @@ Reglas comunes:
   - Hecho cuando: todo está en verde y en `.next/static` no aparece ninguna clave de Supabase.
 - [x] V2 — **Usuario.** Con `npm run dev:local`, la demostración de la spec («Criterios de finalización»), con teclado. En Safari y Firefox: cerrar sesión y volver atrás, y cerrar el navegador y seguir dentro. Validada por el usuario el 2026-12-30.
   - Hecho cuando: el usuario da la implementación por validada.
-- [ ] V3 — **Usuario.** Tras publicar, registro completo con un email propio.
+- [x] V3 — **Usuario.** Tras publicar, registro completo con un email propio. Hecha por el usuario en producción el 2026-12-31: llega el correo, elige contraseña y crea su árbol.
   - Hecho cuando: el correo llega desde info@kintela.es, en español, y su enlace funciona en otro dispositivo.
 - [x] V4 — Documentación del apartado final del plan.
   - Hecho cuando: describe lo que hay publicado.
@@ -153,11 +153,11 @@ Reglas comunes:
 ## Tareas del usuario, fuera del repositorio
 Van después de V2 y **antes del merge a `main`**. Los agentes no las hacen. Los nombres del panel de Supabase pueden variar algo.
 
-- [x] U1 — Clave secreta. En Supabase, Project Settings → API Keys, copia una clave `sb_secret_…`. En Vercel, Settings → Environment Variables, créala como `SUPABASE_SECRET_KEY`, de tipo «Sensitive», para Production y Preview, sin prefijo `NEXT_PUBLIC_`. Añádela también a `.env.local` si vas a usar `npm run dev`. La variable ya existía en Vercel (2026-12-30).
-- [x] U2 — Direcciones. En Authentication → URL Configuration: Con las direcciones del dominio y de `arbol-genealogico-inky.vercel.app`. El CNAME del dominio está creado en Hostalia, pendiente de publicarse.
+- [x] U1 — Clave secreta. En Supabase, Project Settings → API Keys, copia una clave `sb_secret_…`. En Vercel, Settings → Environment Variables, créala como `SUPABASE_SECRET_KEY`, de tipo «Sensitive», para Production y Preview, sin prefijo `NEXT_PUBLIC_`. Añádela también a `.env.local` si vas a usar `npm run dev`. La variable ya existía en Vercel (2026-12-30). [2026-12-31] El valor era erróneo (401 `bad_checksum`, ningún correo salía); el usuario lo cambió y redesplegó.
+- [x] U2 — Direcciones. En Authentication → URL Configuration: Con las direcciones del dominio y de `arbol-genealogico-inky.vercel.app`. El CNAME del dominio está creado en Hostalia, pendiente de publicarse. [2026-12-31] El dominio ya responde.
   - Site URL: `https://arbolgenealogico.kintela.es`
   - Redirect URLs: `https://arbolgenealogico.kintela.es/elegir-contrasena` y, solo si quieres completar registros en una preview, la dirección de esa preview terminada en `/elegir-contrasena`.
-- [x] U3 — Correo. En Authentication, configuración de SMTP: actívalo con el servidor, el puerto, el usuario y la contraseña que te da Hostalia para info@kintela.es, y ese mismo remitente. En las plantillas «Confirm signup» y «Magic Link», pega en las dos el asunto y el contenido de `supabase/templates/enlace.html`. Hecho por el usuario (2026-12-30).
+- [x] U3 — Correo. En Authentication, configuración de SMTP: actívalo con el servidor, el puerto, el usuario y la contraseña que te da Hostalia para info@kintela.es, y ese mismo remitente. En las plantillas «Confirm signup» y «Magic Link», pega en las dos el asunto y el contenido de `supabase/templates/enlace.html`. Hecho por el usuario (2026-12-30). [2026-12-31] El servidor es `smtp.servidor-correo.net`, puerto 587: el certificado de `smtp.kintela.es` no lleva ese nombre y Auth respondía 500.
 - [x] U4 — Seguridad y límites. En Authentication: «Enable IP address forwarding» activado (2026-12-30). Las opciones del proveedor Email no se han confirmado una a una.
   - Proveedor Email: confirmación de correo activada, contraseña mínima 8, sin requisitos de caracteres, caducidad 3600 segundos, longitud del código **10**.
   - Protección de contraseñas filtradas: desactivada. Rechazaría contraseñas válidas con el enlace ya gastado.
