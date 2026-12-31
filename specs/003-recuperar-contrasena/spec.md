@@ -1,5 +1,5 @@
 # Spec 003 — Recuperar la contraseña
-- **Estado:** Implementada (validada por el usuario en local el 2026-12-31, issue #21; pendiente de publicar)
+- **Estado:** Implementada, publicada y probada en producción (2026-12-31, issue #21)
 - **Issue:** #21
 - **Origen:** HU-21; RNF-1 (contraseñas) y RNF-6
 
