@@ -127,5 +127,6 @@ Los agentes no las hacen. Los nombres del panel de Supabase pueden variar algo.
 No hay que añadir direcciones de redirección ni variables en Vercel.
 
 **Después de publicar:**
-- [ ] U5 — En producción, con una cuenta propia y sesión en dos dispositivos: pide el enlace, ábrelo en uno, elige otra contraseña y comprueba que el otro pide iniciar sesión, como máximo en 1 hora.
+- [x] U5 — En producción, con una cuenta propia y sesión en dos dispositivos: pide el enlace, ábrelo en uno, elige otra contraseña y comprueba que el otro pide iniciar sesión, como máximo en 1 hora.
+  - Validado por el responsable (2026-12-31) en producción: correo en español, contraseña nueva válida, la anterior no entra y el otro dispositivo pide iniciar sesión.
   - Hecho cuando: el correo llega desde info@kintela.es, en español, y todo lo anterior se cumple.
