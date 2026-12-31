@@ -166,7 +166,7 @@ describe("si Auth o la base de datos no responden al entrar", () => {
 
 describe("un rechazo de Auth que no es de las credenciales", () => {
   it.each([
-    ["la clave no vale", () => server.use(http.post(`${AUTH}/token`, () => HttpResponse.json({ message: "Invalid API key" }, { status: 401 }))), "AuthApiError"],
+    ["la clave no vale", () => server.use(http.post(`${AUTH}/token`, () => HttpResponse.json({ message: "Invalid API key" }, { status: 401 }))), "AuthApiError HTTP 401"],
     ["el acceso con contraseña está apagado", () => rechazoDeAuth(422, "email_provider_disabled"), "email_provider_disabled"],
   ])("si %s, no culpa a las credenciales y lo reporta con severidad alta, solo el código", async (_caso, preparar, codigo) => {
     preparar();

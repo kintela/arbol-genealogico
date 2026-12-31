@@ -7,6 +7,7 @@ import { useEnvio } from "@/shared/hooks/useEnvio";
 import { reportError } from "@/shared/observability/report";
 import { trail } from "@/shared/observability/track";
 import { codigoApartado, olvidarCodigo } from "@/shared/utils/codigo-del-enlace";
+import { salirA } from "@/shared/utils/salida";
 import { completarCuentaAction, comprobarEnlaceAction } from "./actions";
 import type { ErrorContrasena } from "./domain/contrasena";
 import { EnlaceNoValido } from "./EnlaceNoValido";
@@ -64,7 +65,7 @@ function Formulario() {
     if (resultado.ok) {
       olvidarCodigo(window);
       // Carga completa: Next guardaría en memoria las páginas visitadas, con sus datos (P12).
-      return window.location.assign(resultado.destino);
+      return salirA(resultado.destino);
     }
     if ("campo" in resultado) return setError(resultado);
     if (resultado.motivo === "sin_conexion") return setSinRespuesta(true);

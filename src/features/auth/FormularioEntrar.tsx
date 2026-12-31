@@ -6,6 +6,7 @@ import { useState, type FormEvent } from "react";
 import { Campo } from "@/shared/components/Campo";
 import { useEnvio } from "@/shared/hooks/useEnvio";
 import { trail } from "@/shared/observability/track";
+import { salirA } from "@/shared/utils/salida";
 import { iniciarSesionAction } from "./actions";
 import { FALTA_LA_CONTRASENA_AL_ENTRAR, MENSAJES_DE_EMAIL, MENSAJES_DE_ENTRADA, SIN_CONEXION } from "./textos";
 
@@ -44,7 +45,7 @@ function Formulario() {
       const volver = new URLSearchParams(window.location.search).get("volver") ?? "";
       const resultado = await iniciarSesionAction(volver, datos);
       // Carga completa: Next guardaría en memoria las páginas visitadas, con sus datos (P12).
-      if (resultado.ok) return window.location.assign(resultado.destino);
+      if (resultado.ok) return salirA(resultado.destino);
       setErrores(erroresDe(resultado));
     });
   }

@@ -47,7 +47,9 @@ Cuentas con email y contraseña, un árbol propio por usuario y las fichas guard
 - Tras cerrar sesión, un token ya copiado sirve hasta 1 hora contra la base de datos.
 - Con una clave pública errónea parecería que no hay sesión, sin reporte desde `leerSesion`.
 - El foco del teclado se pierde al quitar un progenitor o al añadir el segundo.
-- Si Supabase rechaza una petición sin código de error (p. ej. clave inválida), el informe de Sentry llega sin motivo.
+- Safari pide el nombre de usuario al guardar la contraseña: la pantalla de elegirla no conoce el email.
+- Sentry no muestra ninguna grabación de Session Replay, aunque los eventos llevan su identificador.
+- Al salir de una página (`salirA`) no se reportan los fallos de red que capture un `FeatureBoundary` (#20).
 
 ## Trabajo en curso
 

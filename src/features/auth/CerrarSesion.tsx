@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useEnvio } from "@/shared/hooks/useEnvio";
 import { trail } from "@/shared/observability/track";
+import { salirA } from "@/shared/utils/salida";
 import { cerrarSesionAction } from "./actions";
 import { SESION_SIN_CERRAR } from "./textos";
 
@@ -17,7 +18,7 @@ export function CerrarSesion() {
       const resultado = await cerrarSesionAction();
       if (!resultado.ok) return setSinConfirmar(true);
       // Carga completa: así no queda en memoria ninguna página con datos (RF-10, P12).
-      window.location.assign(resultado.destino);
+      salirA(resultado.destino);
     });
   }
 

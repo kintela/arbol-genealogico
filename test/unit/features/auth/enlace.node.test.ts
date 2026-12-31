@@ -118,8 +118,8 @@ const reportado = () => {
 
 describe("cuando el correo no se puede enviar (RF-47)", () => {
   it.each([
-    // Con un 500, supabase-js no conserva el código: queda el nombre del error
-    ["el servidor de correo falla", 500, "unexpected_failure", "AuthRetryableFetchError"],
+    // Con un 500, supabase-js no conserva el código: queda el nombre del error y el estado
+    ["el servidor de correo falla", 500, "unexpected_failure", "AuthRetryableFetchError HTTP 500"],
     ["el cupo de envíos está agotado", 429, "over_email_send_rate_limit", "over_email_send_rate_limit"],
   ])("%s: la misma respuesta, y se reporta sin el email", async (_caso, status, codigo, motivo) => {
     sinPoderEnviar(status, codigo);
@@ -177,5 +177,20 @@ describe("cuando Auth no responde antes de contestar (plan P3)", () => {
 
     expect(tareas).toEqual([]);
     expect(reportError).toHaveBeenCalledWith(expect.any(Error), { feature: "auth" });
+  });
+});
+
+describe("pedirEnlace con una clave que Supabase rechaza", () => {
+  it("lo reporta con el estado HTTP, no con un motivo vacío", async () => {
+    server.use(
+      http.post(`${SUPABASE}/rest/v1/rpc/estado_para_enlace`, () =>
+        HttpResponse.json({ message: "Invalid API key" }, { status: 401 }),
+      ),
+    );
+
+    await pedirEnlace(EVA, "registro");
+    await despuesDeResponder();
+
+    expect(vi.mocked(reportError).mock.lastCall![0]).toMatchObject({ message: "HTTP 401" });
   });
 });
