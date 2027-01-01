@@ -4,6 +4,7 @@
 - **Origen:** HU-04 y HU-05 (parciales, ver «Historias de usuario»), RNF-2 (solo la validación en la aplicación), RNF-6
 
 > La spec 002 (#18) cambia parte de esta: donde dice «visitante», es un miembro del árbol (cualquiera consulta; Propietario o Editor modifican), los datos se guardan en Supabase y dejan de aplicar sus excepciones temporales. Detalle en `specs/002-cuentas-y-arboles/spec.md`, «Cambios sobre la spec 001».
+> La spec 004 (#23) añade parejas y cambia RF-2, RF-6, RF-18, RF-24 y RF-31. Detalle en `specs/004-registrar-parejas/spec.md`, «Cambios sobre specs anteriores».
 
 ## Contexto y objetivo
 Es la primera funcionalidad de la app. Permite crear y editar fichas de personas y unirlas con sus progenitores, que es la base sobre la que se apoyan el resto de historias (parejas, diagrama, compartir). Esta primera versión adelanta las reglas del árbol sin esperar a la base de datos ni a las cuentas de usuario.

@@ -45,7 +45,7 @@ Aplicación web **de uso general**: cualquier familia puede crear su propio árb
 | D1 | ¿Un Editor puede invitar a otros? | Permisos, RLS | No; solo el Propietario. |
 | D2 | ¿Qué pasa con la foto y los vínculos al borrar una persona? | Integridad, Storage | Borrado en cascada de vínculos y foto, con confirmación. |
 | D3 | ¿Puede un usuario ser miembro de árboles ajenos? | Modelo de datos, UI | Sí: lista «Mis árboles» con el propio (máx. 1) y los compartidos con él. |
-| D4 | ¿Las parejas pueden ser varias a la vez o sucesivas? | Regla 4 del modelo | Varias, con estado (casados, pareja, separados). |
+| D4 | ¿Las parejas pueden ser varias a la vez o sucesivas? | Regla 4 del modelo | Varias, también a la vez, con tipo (casados, separados, pareja de hecho, pareja) y fechas opcionales de inicio y de fin. |
 | D5 | ¿Cuánto caduca una invitación? | `Invitacion.caduca` | 7 días. |
 | D6 | ¿Quién puede ver las fotos de personas fallecidas hace mucho? | Privacidad | Igual que el resto: solo miembros. |
 | D7 | ¿Se permite autoregistro sin invitación? | Seguridad | Sí, abierto a cualquiera: crea su propio árbol o acepta una invitación. |
@@ -104,15 +104,23 @@ Prioridad MoSCoW: M = Must, S = Should, C = Could, W = Won't (por ahora). Los id
 **HU-04 (M).** Como Propietario o Editor, quiero crear y editar fichas de personas, para mantener el árbol al día.
 - DADO que soy Editor, CUANDO guardo nombre, apellidos y fechas parciales (`1867`, `1867-03`), ENTONCES la ficha se guarda con esa precisión.
 - DADO que soy Lector, CUANDO abro una ficha, ENTONCES no veo opciones de edición.
+- DADO un nacimiento o una defunción que no encajan con una pareja de la persona, CUANDO guardo la ficha, ENTONCES se rechaza y no se guarda nada.
 
 **HU-05 (M).** Como Editor, quiero definir progenitores de una persona, para construir el árbol.
 - DADO una persona con 2 progenitores, CUANDO añado un tercero, ENTONCES se rechaza.
 - DADO A ascendiente de B, CUANDO intento hacer a A hijo de B, ENTONCES se rechaza por ciclo (en TS y en Postgres).
 - DADO un progenitor que no puede ser al menos 12 años mayor que el hijo, CUANDO guardo el vínculo o una fecha de nacimiento, ENTONCES se rechaza y no se guarda nada.
+- DADO un progenitor que convertiría a dos personas que son pareja en ascendiente y descendiente, CUANDO lo añado, ENTONCES se rechaza.
 
 **HU-06 (M).** Como Editor, quiero registrar parejas, para reflejar uniones.
 - DADO la pareja (A,B), CUANDO registro (B,A), ENTONCES se trata como la misma pareja.
 - DADO una persona, CUANDO la emparejo consigo misma, ENTONCES se rechaza.
+- DADO dos personas del árbol, CUANDO registro su pareja con un tipo (casados, separados, pareja de hecho o pareja) y, si las conozco, las fechas de inicio y de fin, ENTONCES se guarda y aparece en las dos fichas.
+- DADO una fecha de fin anterior a la de inicio, o fechas que no encajan con un nacimiento o una defunción, CUANDO la guardo, ENTONCES se rechaza.
+- DADO dos personas que son ascendiente y descendiente, o que seguro no coincidieron en vida, CUANDO las emparejo, ENTONCES se rechaza.
+- DADO personas de árboles distintos, CUANDO intento emparejarlas, ENTONCES se rechaza.
+- DADO una pareja registrada, CUANDO pido quitarla, ENTONCES se me pide confirmación antes de borrarla.
+- DADO que soy Lector, CUANDO abro una ficha, ENTONCES veo sus parejas pero no puedo modificarlas.
 
 **HU-07 (M).** Como Editor, quiero corregir un parentesco puesto al revés, para arreglar errores sin borrar y recrear.
 - DADO A padre de B por error, CUANDO uso «invertir vínculo», ENTONCES B pasa a ser padre de A en una operación atómica y se revalidan los ciclos.
@@ -210,3 +218,4 @@ Todo cambio funcional relevante (§4.1 de `docs/constitution.md`) parte de una H
 - 2026-12-29: HU-05 pasa de avisar a rechazar cuando el progenitor no puede ser al menos 12 años mayor que el hijo (issue #13).
 - 2026-12-29: HU-01 pide solo el email al registrarse y la contraseña se elige al abrir el enlace del correo; HU-17 permite al Propietario cambiar el nombre del árbol; se añaden HU-20 (borrar la cuenta), HU-21 (recuperar la contraseña) y HU-22 (borrar fichas) (issue #18).
 - 2026-12-31: HU-21 se detalla en la spec 003; se admite elegir como nueva la contraseña que ya se tenía, y en ese caso la anterior sigue sirviendo porque es la misma (issue #21).
+- 2026-12-31: D4 y HU-06 cambian el «estado» de la pareja por un tipo y fechas de inicio y de fin; HU-04, HU-05 y HU-06 recogen las reglas de parejas de la spec 004 (issue #23).
