@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createSupabaseArbolRepository } from "@/features/arbol/infrastructure/supabase-arbol-repository";
-import { avisarDesacuerdo, crearPersona, listarPersonas, listarArboles, crearArbol, renombrarArbol } from "@/features/arbol/composition";
+import { anadirPareja, avisarDesacuerdo, cambiarPareja, quitarPareja, crearPersona, listarPersonas, listarArboles, crearArbol, renombrarArbol } from "@/features/arbol/composition";
 import { leerArbolId } from "@/features/arbol/domain/arbol-id";
 import { createSupabaseMisArbolesRepository } from "@/features/arbol/infrastructure/supabase-mis-arboles-repository";
 import { createClient } from "@/lib/supabase/server";
@@ -46,7 +46,7 @@ describe("las fichas, con la sesión de cada petición (RF-19)", () => {
   it("lee con un repositorio creado sobre el cliente de la petición", async () => {
     const cliente = {} as Awaited<ReturnType<typeof createClient>>;
     vi.mocked(createClient).mockResolvedValue(cliente);
-    const repo = { haySesion: vi.fn(), abrir: vi.fn().mockResolvedValue("arbol_no_disponible"), guardar: vi.fn() };
+    const repo = { haySesion: vi.fn(), abrir: vi.fn().mockResolvedValue("arbol_no_disponible"), abrirConParejas: vi.fn(), guardar: vi.fn() };
     vi.mocked(createSupabaseArbolRepository).mockReturnValue(repo);
 
     await expect(listarPersonas(ARBOL_PEDIDO)).resolves.toEqual({ ok: false, motivo: "arbol_no_disponible" });
@@ -88,11 +88,53 @@ describe("crear árbol, con la sesión de cada petición", () => {
 describe("cambiar el nombre, con la sesión de cada petición (RF-38)", () => {
   it("guarda el nombre validado en el árbol pedido", async () => {
     const abierto = { nombre: "Familia Roblez", rol: "propietario", arbol: { personas: [], filiaciones: [] } };
-    const repo = { haySesion: vi.fn(), abrir: vi.fn().mockResolvedValue(abierto), guardar: vi.fn().mockResolvedValue(null) };
+    const repo = { haySesion: vi.fn(), abrir: vi.fn(), abrirConParejas: vi.fn().mockResolvedValue(abierto), guardar: vi.fn().mockResolvedValue(null) };
     vi.mocked(createSupabaseArbolRepository).mockReturnValue(repo);
 
     await expect(renombrarArbol(ARBOL_PEDIDO, " Familia Robles ")).resolves.toEqual({ ok: true });
 
     expect(repo.guardar).toHaveBeenCalledWith(ARBOL_PEDIDO, { tipo: "renombrar", dato: "Familia Robles" });
+  });
+});
+
+describe("añadir pareja, con la sesión de cada petición", () => {
+  it("decide con la fecha de hoy sobre el árbol leído con sus parejas", async () => {
+    vi.mocked(createClient).mockResolvedValue({} as Awaited<ReturnType<typeof createClient>>);
+    const abrirConParejas = vi.fn().mockResolvedValue("arbol_no_disponible");
+    const repo = { haySesion: vi.fn(), abrir: vi.fn(), abrirConParejas, guardar: vi.fn() };
+    vi.mocked(createSupabaseArbolRepository).mockReturnValue(repo);
+    const pedido = { personaId: null, elegidaId: undefined, entrada: { tipo: "", inicio: "", fin: "" } };
+
+    await expect(anadirPareja(ARBOL_PEDIDO, pedido)).resolves.toEqual({ ok: false, motivo: "arbol_no_disponible" });
+
+    expect(abrirConParejas).toHaveBeenCalledWith(ARBOL_PEDIDO);
+  });
+});
+
+describe("cambiar una pareja, con la sesión de cada petición", () => {
+  it("decide con la fecha de hoy sobre el árbol leído con sus parejas", async () => {
+    vi.mocked(createClient).mockResolvedValue({} as Awaited<ReturnType<typeof createClient>>);
+    const abrirConParejas = vi.fn().mockResolvedValue("arbol_no_disponible");
+    const repo = { haySesion: vi.fn(), abrir: vi.fn(), abrirConParejas, guardar: vi.fn() };
+    vi.mocked(createSupabaseArbolRepository).mockReturnValue(repo);
+    const pedido = { personaId: null, parejaId: null, entrada: { tipo: "", inicio: "", fin: "" } };
+
+    await expect(cambiarPareja(ARBOL_PEDIDO, pedido)).resolves.toEqual({ ok: false, motivo: "arbol_no_disponible" });
+
+    expect(abrirConParejas).toHaveBeenCalledWith(ARBOL_PEDIDO);
+  });
+});
+
+describe("quitar una pareja, con la sesión de cada petición", () => {
+  it("decide sobre el árbol leído con sus parejas", async () => {
+    vi.mocked(createClient).mockResolvedValue({} as Awaited<ReturnType<typeof createClient>>);
+    const abrirConParejas = vi.fn().mockResolvedValue("arbol_no_disponible");
+    const repo = { haySesion: vi.fn(), abrir: vi.fn(), abrirConParejas, guardar: vi.fn() };
+    vi.mocked(createSupabaseArbolRepository).mockReturnValue(repo);
+    const retirada = { personaId: null, parejaId: null, otraId: null };
+
+    await expect(quitarPareja(ARBOL_PEDIDO, retirada)).resolves.toEqual({ ok: false, motivo: "arbol_no_disponible" });
+
+    expect(abrirConParejas).toHaveBeenCalledWith(ARBOL_PEDIDO);
   });
 });

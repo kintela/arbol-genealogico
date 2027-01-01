@@ -71,6 +71,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"parejas": {
+                  Row: {
+                    "arbol_id": string,"creada_en": string,"fin": string | null,"id": string,"inicio": string | null,"persona_a_id": string,"persona_b_id": string,"tipo": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "arbol_id": string,"creada_en"?: string,"fin"?: string | null,"id"?: string,"inicio"?: string | null,"persona_a_id": string,"persona_b_id": string,"tipo": string
+                  }
+                  Update: {
+                    "arbol_id"?: string,"creada_en"?: string,"fin"?: string | null,"id"?: string,"inicio"?: string | null,"persona_a_id"?: string,"persona_b_id"?: string,"tipo"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "parejas_arbol_id_fkey"
+      columns: ["arbol_id"]
+isOneToOne: false
+      referencedRelation: "arboles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "parejas_arbol_id_persona_a_id_fkey"
+      columns: ["arbol_id","persona_a_id"]
+isOneToOne: false
+      referencedRelation: "personas"
+      referencedColumns: ["arbol_id","id"]
+    },{
+      foreignKeyName: "parejas_arbol_id_persona_b_id_fkey"
+      columns: ["arbol_id","persona_b_id"]
+isOneToOne: false
+      referencedRelation: "personas"
+      referencedColumns: ["arbol_id","id"]
+    }
+                  ]
                 },"personas": {
                   Row: {
                     "apellidos": string,"arbol_id": string,"creada_en": string,"defuncion": string | null,"id": string,"nacimiento": string | null,"nombre": string

@@ -88,12 +88,41 @@ describe("mensajeDeRechazo por los 12 años", () => {
   });
 });
 
+describe("mensajeDeRechazo por una pareja que quedaría en línea", () => {
+  it("si no se sabe quiénes son, no nombra a nadie", () => {
+    expect(mensajeDeRechazo("pareja_parentesco")).toBe(
+      "No se puede añadir: dos personas son pareja y quedarían como ascendiente y descendiente.",
+    );
+  });
+});
+
 describe("mensajeDeVinculoIncompatible", () => {
   it("nombra al progenitor y al hijo del vínculo que no encaja (RF-35)", () => {
     const vinculo = { progenitor: { nombre: "Luis", apellidos: "Robles Mar" }, hijo: { nombre: "Ana", apellidos: "Robles Vega" } };
 
     expect(mensajeDeVinculoIncompatible(vinculo)).toBe(
       "La fecha de nacimiento no encaja: Luis Robles Mar tiene que ser al menos 12 años mayor que Ana Robles Vega.",
+    );
+  });
+});
+
+describe("mensajes de las fechas que no encajan con una pareja (004: RF-19 y RF-38)", () => {
+  const marta = { nombre: "Marta", apellidos: "Gil Sanz" };
+
+  it.each([
+    [{ nacimiento: "tras_inicio" }, "La fecha de nacimiento no encaja: es posterior al inicio de la relación con Marta Gil Sanz."],
+    [{ nacimiento: "tras_fin" }, "La fecha de nacimiento no encaja: es posterior al fin de la relación con Marta Gil Sanz."],
+    [{ nacimiento: "tras_morir_pareja" }, "La fecha de nacimiento no encaja: es posterior a la defunción de Marta Gil Sanz, su pareja."],
+    [{ defuncion: "antes_del_inicio" }, "La fecha de defunción no encaja: es anterior al inicio de la relación con Marta Gil Sanz."],
+    [{ defuncion: "antes_del_fin" }, "La fecha de defunción no encaja: es anterior al fin de la relación con Marta Gil Sanz."],
+    [{ defuncion: "antes_de_nacer_pareja" }, "La fecha de defunción no encaja: es anterior al nacimiento de Marta Gil Sanz, su pareja."],
+  ] as const)("%o", (errores, esperado) => {
+    expect(Object.values(mensajesDeErrores(errores, { nacimiento: marta, defuncion: marta }))).toEqual([esperado]);
+  });
+
+  it("si no se sabe quién es, dice «la otra persona»", () => {
+    expect(mensajesDeErrores({ nacimiento: "tras_inicio" }).nacimiento).toBe(
+      "La fecha de nacimiento no encaja: es posterior al inicio de la relación con la otra persona.",
     );
   });
 });

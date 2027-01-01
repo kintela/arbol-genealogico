@@ -10,6 +10,7 @@ Cuentas con email y contraseña, un árbol propio por usuario y las fichas guard
 
 - Cuentas (spec 002): registro pidiendo solo el email, contraseña elegida al abrir el enlace, inicio y cierre de sesión.
 - Recuperación de contraseña (spec 003): enlace de 1 hora en `/recuperar-contrasena`; al guardar se cierran las sesiones de los demás dispositivos.
+- Parejas (spec 004, aún sin publicar): desde la ficha se ven, añaden, cambian y quitan (con confirmación); tipo casados, separados, pareja de hecho o pareja, y fechas opcionales de inicio y fin. Se rechaza lo imposible por fechas o parentesco en línea, también al editar fichas o añadir progenitores.
 - Árboles (spec 002): «Mis árboles», 1 árbol propio por cuenta, cambiar su nombre; roles Propietario, Editor y Lector (aún sin invitaciones, HU-11).
 - Personas y progenitores (specs 001 y 002): fichas con fechas parciales; hasta 2 progenitores, sin ciclos y al menos 12 años mayores que el hijo; máximo 500 fichas por árbol. Sin borrado de fichas, árbol ni cuenta.
 
@@ -20,7 +21,7 @@ Cuentas con email y contraseña, un árbol propio por usuario y las fichas guard
 - Sesión: tokens de Supabase Auth en cookies `httpOnly`; `src/proxy.ts` la renueva y protege las rutas.
 - La clave secreta solo la lee `src/lib/supabase/admin.ts`, para Auth y las funciones reservadas (ADR 0002).
 - Reglas del árbol duplicadas en Postgres, con los mismos casos de test (`test/casos/`).
-- Value Objects: `Email`, `Contrasena`, `FechaParcial`, `PersonaId`, `ArbolId`, `NombreArbol`.
+- Value Objects: `Email`, `Contrasena`, `FechaParcial`, `PersonaId`, `ArbolId`, `NombreArbol`, `ParejaId`.
 - Despliegue en Vercel conectado a GitHub: `main` despliega en producción, el resto de ramas generan preview. Las previews usan la misma base de datos que producción: pruebas en local (`npm run dev:local`) y en preview solo con cuentas propias.
 - Tests: Vitest (`test/`, proyectos `ui` y `node`, más `test/integration/` contra Supabase local) y Playwright (`e2e/`). `supabase/seed.sql` crea tres cuentas ficticias locales (ana, eva y luis `.prueba@example.com`, contraseña `robles-1867`), una por rol.
 - Fase del producto: `mvp` (`app-phase.json`; features en observación: ninguna). Cambios de fase con `/subir-fase`, anotados aquí con fecha.
@@ -28,7 +29,7 @@ Cuentas con email y contraseña, un árbol propio por usuario y las fichas guard
 
 ## Modelo de datos actual
 
-- `public`: `arboles`, `miembros` (rol), `personas` y `filiaciones`, con RLS y permisos por columnas. Nadie puede borrar árboles, personas ni miembros.
+- `public`: `arboles`, `miembros` (rol), `personas`, `filiaciones` y `parejas` (un registro por par, ordenado; `parejas` y sus reglas, cuatro migraciones de la spec 004, aplicadas en producción), con RLS y permisos por columnas. Nadie puede borrar árboles, personas ni miembros.
 - `privado`: `cuentas` (completas y hora del último envío), `ajustes` (límite de árboles) y la vista `enlaces_vigentes`.
 
 ## Integraciones actuales
@@ -49,14 +50,16 @@ Cuentas con email y contraseña, un árbol propio por usuario y las fichas guard
 - Quien pida enlaces cada minuto para un email puede estorbar su recuperación (riesgo aceptado, spec 003).
 - `public.enlace_vigente` ya no se usa: retirarla con otra migración cuando la spec 003 esté publicada.
 - Con una clave pública errónea parecería que no hay sesión, sin reporte desde `leerSesion`.
-- El foco del teclado se pierde al quitar un progenitor o al añadir el segundo.
+- El foco del teclado se pierde al quitar un progenitor, al añadir el segundo o si la pareja que se está cambiando desaparece.
+- Supabase devuelve como máximo 1000 filas por consulta: un árbol con más de 1000 parejas no las mostraría todas.
 - Safari pide el nombre de usuario al guardar la contraseña: la pantalla de elegirla no conoce el email.
 - Sentry no muestra ninguna grabación de Session Replay, aunque los eventos llevan su identificador.
 - Al salir de una página (`salirA`) no se reportan los fallos de red que capture un `FeatureBoundary` (#20).
 
 ## Trabajo en curso
 
-- Spec 003 (#21): publicada. Probada en producción (2026-12-31). Pendiente: revisar los ajustes de Auth y el cupo de correos (U2 y U3).
+- Spec 004 (#23): implementada y validada por el usuario (2027-01-01); migraciones aplicadas en producción; pendiente de publicar.
+- Spec 003 (#21): publicada. Probada en producción (2026-12-31). Ajustes de Auth y cupo de correos (30 por hora) revisados.
 
 ## Próximos pasos confirmados
 

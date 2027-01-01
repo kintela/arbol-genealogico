@@ -1,6 +1,7 @@
 // Los casos compartidos con Postgres (test/integration/bd/fichas.test.ts), contra el dominio.
 import { describe, expect, it } from "vitest";
 import { anadirPersona, type Arbol } from "@/features/arbol/domain/arbol";
+import type { ArbolConParejas } from "@/features/arbol/domain/pareja";
 import { editarFicha } from "@/features/arbol/domain/edicion";
 import type { FechaParcial } from "@/features/arbol/domain/fecha-parcial";
 import { validarPersona, type ErroresPersona, type Persona } from "@/features/arbol/domain/persona";
@@ -10,14 +11,14 @@ import { idDe } from "../../../../utils/persona-id";
 const HOY = "2026-12-28" as FechaParcial;
 const ID = idDe("ficha");
 
-function partida({ fichas = 0, actual }: CasoFicha): Arbol {
+function partida({ fichas = 0, actual }: CasoFicha): ArbolConParejas {
   const otras = Array.from({ length: fichas }, (_, i): Persona => {
     return { id: idDe(`otra-${i}`), nombre: "Otra", apellidos: "", nacimiento: null, defuncion: null };
   });
-  if (!actual) return { personas: otras, filiaciones: [] };
+  if (!actual) return { personas: otras, filiaciones: [], parejas: [] };
   const validacion = validarPersona(actual, HOY);
   if (!validacion.ok) throw new Error("La ficha de partida no es válida");
-  return { personas: [...otras, { id: ID, ...validacion.datos }], filiaciones: [] };
+  return { personas: [...otras, { id: ID, ...validacion.datos }], filiaciones: [], parejas: [] };
 }
 
 const motivosDe = (errores: ErroresPersona) => Object.entries(errores).map(([campo, motivo]) => `${campo}.${motivo}`);

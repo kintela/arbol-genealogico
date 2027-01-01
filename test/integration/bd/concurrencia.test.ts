@@ -1,6 +1,6 @@
 // Operaciones simultáneas sobre el mismo árbol (RF-31). Cada petición llega por su propia conexión.
 import { describe, expect, it } from "vitest";
-import { arbolDe, cuentaCompleta, personaEn, progenitorDe } from "../soporte/arboles";
+import { arbolDe, cuentaCompleta, parejaDe, personaEn, progenitorDe } from "../soporte/arboles";
 import { ejecutarSql } from "../soporte/sql";
 
 const VECES = 20;
@@ -82,6 +82,86 @@ describe("dos operaciones a la vez sobre los progenitores", () => {
         const respuestas = await Promise.all(peticiones);
 
         expect(respuestas.map(({ error }) => error?.message ?? "guardada").sort()).toEqual(["guardada", motivo].sort());
+      }
+    },
+    120_000,
+  );
+});
+
+describe("dos operaciones a la vez sobre las parejas", () => {
+  it(
+    "«es pareja» y «es progenitor» de las mismas dos personas: se acepta una",
+    async () => {
+      const ana = await cuentaCompleta();
+
+      for (let vez = 0; vez < VECES; vez++) {
+        const arbol = arbolDe(ana, "Familia Robles");
+        const juan = personaEn(arbol, "Juan");
+        const marta = personaEn(arbol, "Marta");
+
+        const emparejar = () =>
+          ana.cliente.from("parejas").insert({ arbol_id: arbol, persona_a_id: juan, persona_b_id: marta, tipo: "casados" }).then((r) => r);
+        const vincular = () =>
+          ana.cliente.from("filiaciones").insert({ arbol_id: arbol, hijo_id: marta, progenitor_id: juan }).then((r) => r);
+
+        // Se alterna cuál sale antes, para que las dos lleguen primero alguna vez
+        const respuestas = await Promise.all(vez % 2 ? [emparejar(), vincular()] : [vincular(), emparejar()]);
+
+        // Según cuál llegue antes, se rechaza el progenitor o la pareja
+        const motivos = respuestas.map(({ error }) => error?.message ?? "guardada").sort();
+        expect([
+          ["guardada", "pareja_parentesco"],
+          ["guardada", "parentesco"],
+        ]).toContainEqual(motivos);
+      }
+    },
+    120_000,
+  );
+
+  it(
+    "poner el inicio y cambiar el nacimiento: se acepta una",
+    async () => {
+      const ana = await cuentaCompleta();
+
+      for (let vez = 0; vez < VECES; vez++) {
+        const arbol = arbolDe(ana, "Familia Robles");
+        const juan = personaEn(arbol, "Juan", "1867");
+        const marta = personaEn(arbol, "Marta");
+        parejaDe(arbol, juan, marta);
+
+        const fechar = () => ana.cliente.from("parejas").update({ inicio: "1890" }).eq("arbol_id", arbol).then((r) => r);
+        const nacer = () => ana.cliente.from("personas").update({ nacimiento: "1891" }).eq("id", juan).then((r) => r);
+
+        const respuestas = await Promise.all(vez % 2 ? [fechar(), nacer()] : [nacer(), fechar()]);
+
+        // Según cuál llegue antes, se rechaza el nacimiento o el inicio
+        const motivos = respuestas.map(({ error }) => error?.message ?? "guardada").sort();
+        expect([
+          ["guardada", "nacimiento.tras_inicio"],
+          ["guardada", "inicio.antes_de_nacer"],
+        ]).toContainEqual(motivos);
+      }
+    },
+    120_000,
+  );
+
+  it(
+    "(Juan, Marta) y (Marta, Juan): queda una y la otra recibe que ya son pareja",
+    async () => {
+      const ana = await cuentaCompleta();
+
+      for (let vez = 0; vez < VECES; vez++) {
+        const arbol = arbolDe(ana, "Familia Robles");
+        const juan = personaEn(arbol, "Juan");
+        const marta = personaEn(arbol, "Marta");
+        const alta = (persona_a_id: string, persona_b_id: string) =>
+          ana.cliente.from("parejas").insert({ arbol_id: arbol, persona_a_id, persona_b_id, tipo: "casados" });
+
+        const respuestas = await Promise.all([alta(juan, marta), alta(marta, juan)]);
+
+        expect(respuestas.map(({ error }) => error?.message ?? "guardada").sort()).toEqual(["guardada", "pareja_repetida"]);
+        const parejas = await ana.cliente.from("parejas").select("id", { count: "exact", head: true }).eq("arbol_id", arbol);
+        expect(parejas.count).toBe(1);
       }
     },
     120_000,

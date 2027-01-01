@@ -81,6 +81,18 @@ describe("AnadirProgenitor", () => {
     expect(boton()).toHaveAccessibleDescription(mensaje);
   });
 
+  it("si dejaría en línea a una pareja, nombra a sus dos personas junto a la acción (004/RF-14)", async () => {
+    const pareja = [{ nombre: "Marta", apellidos: "Gil Sanz" }, { nombre: "Juan", apellidos: "Robles Mar" }];
+    vi.mocked(anadirProgenitorAction).mockResolvedValue({ ok: false, motivo: "pareja_parentesco", pareja });
+    const { user } = pintar();
+    await user.click(boton());
+
+    const mensaje = "No se puede añadir: Marta Gil Sanz y Juan Robles Mar son pareja y quedarían como ascendiente y descendiente.";
+    expect(screen.getByRole("alert")).toHaveTextContent(mensaje);
+    expect(boton()).toHaveAccessibleDescription(mensaje);
+    expect(selector()).toBeInTheDocument();
+  });
+
   it("si la ficha ya no existe, lo dice y ofrece volver a la lista", async () => {
     vi.mocked(anadirProgenitorAction).mockResolvedValue({ ok: false, motivo: "ficha_no_disponible" });
     const { user } = pintar();

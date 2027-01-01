@@ -44,11 +44,20 @@ describe("orden de los motivos de rechazo (RF-42)", () => {
 
   it("con un id de árbol mal formado no llega a abrir nada", async () => {
     const { puertos, repo } = preparar();
-    const abrir = vi.spyOn(repo, "abrir");
+    const abrir = vi.spyOn(repo, "abrirConParejas");
 
     await editarInexistente(puertos, null);
 
     expect(abrir).not.toHaveBeenCalled();
+  });
+
+  it("antes de escribir lee el árbol con sus parejas, también si la escritura no es de parejas (plan 004, P7)", async () => {
+    const { puertos, repo } = preparar();
+    const abrir = vi.spyOn(repo, "abrirConParejas");
+
+    await crearPersona(puertos)(ARBOL, entrada(), { id: idDe("juan"), hoy: HOY });
+
+    expect(abrir).toHaveBeenCalledWith(ARBOL);
   });
 
   it.each([ARBOL, OTRO_ARBOL, null])("sin sesión va antes que todo (%s)", async (arbolId) => {

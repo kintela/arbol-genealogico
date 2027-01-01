@@ -3,13 +3,20 @@
 import { useRouter } from "next/navigation";
 import { useId, useState, type FormEvent } from "react";
 import { trail } from "@/shared/observability/track";
+import type { ResultadoDeProgenitor } from "../application/anadir-progenitor";
 import type { ArbolId } from "../domain/arbol-id";
 import type { Persona } from "../domain/persona";
 import { anadirProgenitorAction } from "./actions";
 import { SesionCerrada } from "./SesionCerrada";
 import { sustitutoDelFormulario } from "./sustituto";
 import { useEnvio } from "@/shared/hooks/useEnvio";
-import { mensajeDeRechazo, nombreCompleto, nombreConAnios, type MotivoConTexto } from "./textos";
+import { mensajeDeParejaEnLinea, mensajeDeRechazo, nombreCompleto, nombreConAnios, type MotivoConTexto } from "./textos";
+
+type Rechazo = {
+  motivo: MotivoConTexto | "sin_sesion" | "arbol_no_disponible";
+  progenitor?: string;
+  pareja?: Extract<ResultadoDeProgenitor, { ok: false }>["pareja"];
+};
 
 type Props = { arbolId: ArbolId; hijo: Persona; candidatos: readonly Persona[] };
 
@@ -23,7 +30,11 @@ function Formulario({ arbolId, hijo, candidatos }: Props) {
   const id = useId();
   const idRechazo = `${id}rechazo`;
   const { enCurso, fallo, enviar } = useEnvio("arbol");
-  const [rechazo, setRechazo] = useState<{ motivo: MotivoConTexto | "sin_sesion" | "arbol_no_disponible"; progenitor?: string }>();
+  const [rechazo, setRechazo] = useState<Rechazo>();
+
+  function textoDelRechazo(motivo: MotivoConTexto, { progenitor, pareja }: Pick<Rechazo, "progenitor" | "pareja">) {
+    return pareja ? mensajeDeParejaEnLinea(pareja) : mensajeDeRechazo(motivo, progenitor, nombreCompleto(hijo));
+  }
 
   function alEnviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
@@ -33,7 +44,9 @@ function Formulario({ arbolId, hijo, candidatos }: Props) {
     enviar(async () => {
       trail("arbol", "Añadir progenitor");
       const resultado = await anadirProgenitorAction(arbolId, hijo.id, datos);
-      if (!resultado.ok) setRechazo({ motivo: resultado.motivo, progenitor: elegido && nombreCompleto(elegido) });
+      if (resultado.ok) return;
+      const pareja = "pareja" in resultado ? resultado.pareja : undefined;
+      setRechazo({ motivo: resultado.motivo, progenitor: elegido && nombreCompleto(elegido), pareja });
     });
   }
 
@@ -42,7 +55,7 @@ function Formulario({ arbolId, hijo, candidatos }: Props) {
   const sinSesion = rechazo?.motivo === "sin_sesion";
   const mensaje =
     rechazo && rechazo.motivo !== "sin_sesion" && rechazo.motivo !== "arbol_no_disponible"
-      ? mensajeDeRechazo(rechazo.motivo, rechazo.progenitor, nombreCompleto(hijo))
+      ? textoDelRechazo(rechazo.motivo, rechazo)
       : undefined;
 
   return (

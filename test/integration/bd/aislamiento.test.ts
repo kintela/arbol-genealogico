@@ -1,7 +1,7 @@
 // Quién puede leer y escribir cada árbol (plan 002: 2 «Tablas», P15 a P17).
 import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
-import { arbolDe, cuentaNueva, hacerMiembro, personaEn, progenitorDe, type Cuenta } from "../soporte/arboles";
+import { arbolDe, cuentaNueva, hacerMiembro, parejaDe, parOrdenado, personaEn, progenitorDe, type Cuenta } from "../soporte/arboles";
 import { clienteNuevo } from "../soporte/cuentas";
 import { ejecutarSql } from "../soporte/sql";
 
@@ -10,7 +10,8 @@ const SIN_PERMISO = "42501";
 // «Familia Robles»: Ana (Propietaria), Elena (Editora) y Luis (Lector). «Familia Mar»: Pedro (Propietario).
 let ana: Cuenta, elena: Cuenta, luis: Cuenta, pedro: Cuenta;
 let robles: string, mar: string;
-let juan: string, marta: string;
+let juan: string, marta: string, eva: string;
+let juanYEva: string;
 
 beforeAll(async () => {
   [ana, elena, luis, pedro] = await Promise.all([cuentaNueva(), cuentaNueva(), cuentaNueva(), cuentaNueva()]);
@@ -21,9 +22,12 @@ beforeAll(async () => {
   juan = personaEn(robles, "Juan");
   marta = personaEn(robles, "Marta");
   progenitorDe(robles, marta, juan);
+  eva = personaEn(robles, "Eva");
+  juanYEva = parejaDe(robles, juan, eva);
 });
 
 describe("leer un árbol", () => {
+  // Es la consulta de la versión publicada: una tabla nueva que uniera arboles y personas la volvería ambigua (plan 004).
   it("la Propietaria lo lee entero en una sola consulta", async () => {
     const { data, error } = await ana.cliente
       .from("arboles")
@@ -41,11 +45,28 @@ describe("leer un árbol", () => {
   });
 });
 
+describe("leer las parejas", () => {
+  it.each([
+    ["la Propietaria", () => ana],
+    ["la Editora", () => elena],
+    ["el Lector", () => luis],
+  ])("%s lee la pareja", async (_, cuenta) => {
+    const { data, error } = await cuenta()
+      .cliente.from("parejas")
+      .select("id, persona_a_id, persona_b_id, tipo, inicio, fin")
+      .eq("arbol_id", robles);
+
+    expect(error).toBeNull();
+    expect(data).toEqual([{ id: juanYEva, ...parOrdenado(juan, eva), tipo: "casados", inicio: null, fin: null }]);
+  });
+});
+
 const TABLAS = [
   ["arboles", "id"],
   ["miembros", "arbol_id"],
   ["personas", "arbol_id"],
   ["filiaciones", "arbol_id"],
+  ["parejas", "arbol_id"],
 ] as const;
 
 describe("quien no es miembro", () => {
@@ -140,6 +161,139 @@ describe("qué puede escribir cada rol", () => {
     expect((await pedro.cliente.from("arboles").update({ nombre: "Familia del Mar" }).eq("id", mar)).error).toBeNull();
     const { data } = await pedro.cliente.from("arboles").select("nombre").eq("id", mar).single();
     expect(data).toEqual({ nombre: "Familia del Mar" });
+  });
+});
+
+async function parejasDeRobles(): Promise<unknown[]> {
+  const columnas = "id, persona_a_id, persona_b_id, tipo, inicio, fin";
+  const { data } = await ana.cliente.from("parejas").select(columnas).eq("arbol_id", robles).order("creada_en");
+  return data!;
+}
+
+describe("qué puede hacer cada rol con las parejas", () => {
+  it.each([
+    ["la Propietaria", () => ana],
+    ["la Editora", () => elena],
+  ])("%s añade, cambia y quita", async (_, cuenta) => {
+    const { cliente } = cuenta();
+    const par = parOrdenado(personaEn(robles, "Nuria"), personaEn(robles, "Iker"));
+    const antes = await parejasDeRobles();
+
+    const alta = await cliente.from("parejas").insert({ arbol_id: robles, ...par, tipo: "pareja", inicio: "1890", fin: "1895" }).select("id").single();
+    expect(alta.error).toBeNull();
+    const id = alta.data!.id as string;
+
+    const cambio = { tipo: "separados", inicio: "1891", fin: null };
+    expect((await cliente.from("parejas").update(cambio).eq("id", id)).error).toBeNull();
+    expect(await parejasDeRobles()).toEqual([...antes, { id, ...par, ...cambio }]);
+
+    expect((await cliente.from("parejas").delete().eq("id", id)).error).toBeNull();
+    expect(await parejasDeRobles()).toEqual(antes);
+  });
+
+  it.each([
+    ["el Lector", () => luis.cliente],
+    ["quien no es miembro", () => pedro.cliente],
+    ["quien no tiene sesión", () => clienteNuevo()],
+  ])("%s no cambia nada", async (_, cliente) => {
+    const par = parOrdenado(personaEn(robles, "Nuria"), personaEn(robles, "Iker"));
+    const antes = await parejasDeRobles();
+
+    const alta = await cliente().from("parejas").insert({ arbol_id: robles, ...par, tipo: "pareja" });
+    await cliente().from("parejas").update({ tipo: "separados" }).eq("id", juanYEva);
+    await cliente().from("parejas").delete().eq("id", juanYEva);
+
+    expect(alta.error?.code).toBe(SIN_PERMISO);
+    expect(await parejasDeRobles()).toEqual(antes);
+  });
+});
+
+describe("nadie fija lo que pone la base de datos ni cambia a quién une una pareja", () => {
+  // Miembro de los dos árboles: ni así puede mover una pareja (RF-29).
+  let doble: Cuenta;
+
+  beforeAll(async () => {
+    doble = await cuentaNueva();
+    hacerMiembro(robles, doble, "editor");
+    hacerMiembro(mar, doble, "editor");
+  });
+
+  it.each([
+    ["la Propietaria", () => ana],
+    ["la Editora", () => elena],
+  ])("%s no elige el id ni creada_en", async (_, cuenta) => {
+    const nueva = { arbol_id: robles, ...parOrdenado(personaEn(robles, "Nuria"), personaEn(robles, "Iker")), tipo: "pareja" };
+    const antes = await parejasDeRobles();
+
+    const conId = await cuenta().cliente.from("parejas").insert({ ...nueva, id: randomUUID() });
+    const conFecha = await cuenta().cliente.from("parejas").insert({ ...nueva, creada_en: "2000-01-01T00:00:00Z" });
+
+    expect(conId.error?.code).toBe(SIN_PERMISO);
+    expect(conFecha.error?.code).toBe(SIN_PERMISO);
+    expect(await parejasDeRobles()).toEqual(antes);
+  });
+
+  it.each([
+    ["id", () => randomUUID()],
+    ["creada_en", () => "2000-01-01T00:00:00Z"],
+    ["arbol_id", () => mar],
+    ["persona_a_id", () => marta],
+    ["persona_b_id", () => marta],
+  ])("no se cambia %s", async (columna, valor) => {
+    const antes = await parejasDeRobles();
+
+    const { error } = await doble.cliente.from("parejas").update({ [columna]: valor() }).eq("id", juanYEva);
+
+    expect(error?.code).toBe(SIN_PERMISO);
+    expect(await parejasDeRobles()).toEqual(antes);
+  });
+});
+
+// Ordenar las dos personas y explicar cada rechazo lo hace el trigger validar_pareja: aquí basta con que no se guarde.
+describe("la tabla no admite parejas mal formadas", () => {
+  it.each([
+    ["repetida", () => ({ ...parOrdenado(juan, eva), tipo: "pareja" })],
+    ["de un tipo desconocido", () => ({ ...parOrdenado(juan, marta), tipo: "amigos" })],
+  ])("%s", async (_, fila) => {
+    const antes = await parejasDeRobles();
+
+    const { error } = await ana.cliente.from("parejas").insert({ arbol_id: robles, ...fila() });
+
+    expect(error).not.toBeNull();
+    expect(await parejasDeRobles()).toEqual(antes);
+  });
+
+  it("nunca guarda la persona de id mayor primero", async () => {
+    const { persona_a_id, persona_b_id } = parOrdenado(personaEn(robles, "Nuria"), personaEn(robles, "Iker"));
+
+    await ana.cliente.from("parejas").insert({ arbol_id: robles, persona_a_id: persona_b_id, persona_b_id: persona_a_id, tipo: "pareja" });
+
+    const { data } = await ana.cliente.from("parejas").select("persona_a_id, persona_b_id").eq("arbol_id", robles);
+    expect(data!.filter((pareja) => pareja.persona_a_id >= pareja.persona_b_id)).toEqual([]);
+  });
+});
+
+describe("no se unen personas de árboles distintos", () => {
+  // El caso de Luis en la spec: miembro de los dos árboles.
+  let doble: Cuenta;
+  let pedroEnMar: string;
+
+  beforeAll(async () => {
+    doble = await cuentaNueva();
+    hacerMiembro(robles, doble, "editor");
+    hacerMiembro(mar, doble, "editor");
+    pedroEnMar = personaEn(mar, "Pedro");
+  });
+
+  it.each([
+    ["el árbol de una", () => robles],
+    ["el árbol de la otra", () => mar],
+  ])("con %s", async (_, arbol) => {
+    const { error } = await doble.cliente.from("parejas").insert({ arbol_id: arbol(), ...parOrdenado(juan, pedroEnMar), tipo: "pareja" });
+
+    expect(error).not.toBeNull();
+    expect(error?.code).not.toBe(SIN_PERMISO);
+    expect((await doble.cliente.from("parejas").select("id").or(`persona_a_id.eq.${pedroEnMar},persona_b_id.eq.${pedroEnMar}`)).data).toEqual([]);
   });
 });
 
@@ -266,14 +420,14 @@ function filasDe(tabla: (typeof TABLAS)[number][0], columna: string, arbolId: st
 describe("borrar una cuenta", () => {
   it("borra su árbol con todo, quita sus accesos y respeta los árboles ajenos", async () => {
     hacerMiembro(mar, ana, "lector");
-    personaEn(mar, "Rosa");
+    parejaDe(mar, personaEn(mar, "Pedro"), personaEn(mar, "Rosa"));
     const deMar = TABLAS.map(([tabla, columna]) => filasDe(tabla, columna, mar));
 
     expect((await borrarCuenta(ana)).error).toBeNull();
 
     for (const [tabla, columna] of TABLAS) expect(filasDe(tabla, columna, robles)).toBe(0);
     // Solo desaparece el acceso de Ana a «Familia Mar».
-    expect(TABLAS.map(([tabla, columna]) => filasDe(tabla, columna, mar))).toEqual([deMar[0], deMar[1]! - 1, deMar[2], deMar[3]]);
+    expect(TABLAS.map(([tabla, columna]) => filasDe(tabla, columna, mar))).toEqual(deMar.with(1, deMar[1]! - 1));
     expect((await luis.cliente.from("arboles").select("id")).data).toEqual([]);
   });
 });

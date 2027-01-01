@@ -9,26 +9,39 @@ import { revalidatePath } from "next/cache";
 import { trackBusinessMetric } from "@/shared/observability/track";
 import { leerCampo } from "@/shared/utils/formulario";
 import {
-  anadirProgenitor, crearArbol, crearPersona, editarPersona, quitarProgenitor, renombrarArbol,
+  anadirPareja, anadirProgenitor, cambiarPareja, crearArbol, crearPersona, editarPersona, quitarPareja, quitarProgenitor, renombrarArbol,
 } from "../composition";
 import type { ErroresPersona } from "../domain/persona";
-import { leerEntradaPersona, leerIdDeArbol, leerIdDePersona } from "./entrada";
+import {
+  leerElegida, leerEntradaPareja, leerEntradaPersona, leerIdDeArbol, leerIdDePareja, leerIdDePersona,
+} from "./entrada";
 
-type Paso = "guardar" | "anadir" | "quitar";
+type OperacionDePareja = "anadir_pareja" | "cambiar_pareja";
+type Paso = "guardar" | "anadir" | "quitar" | "quitar_pareja" | OperacionDePareja;
 
 /** Sin sesión, sin permiso o sin árbol son respuestas esperadas: ni se reportan ni se cuentan (plan 002, 3c). */
 const DENEGADOS: ReadonlySet<string> = new Set(["sin_sesion", "arbol_no_disponible", "sin_permiso"]);
 
-function contarRechazo(motivo: string): void {
-  trackBusinessMetric("arbol.rechazo", 1, { motivo });
+/** En las parejas se dice además en qué operación (plan 004, 3a). */
+function contarRechazo(motivo: string, operacion?: OperacionDePareja): void {
+  trackBusinessMetric("arbol.rechazo", 1, { motivo, ...(operacion && { operacion }) });
 }
+
+const FICHAS_QUE_FALTAN: ReadonlySet<string> = new Set([
+  "ficha_no_disponible", "progenitor_no_disponible", "persona_no_disponible",
+]);
+
+/** Rechazos tras los que lo que hay en pantalla ya no vale. Sin sesión no: se perdería lo escrito (plan 004, P10). */
+const REPINTAN: ReadonlySet<string> = new Set([
+  "pareja_repetida", "pareja_no_disponible", "ficha_no_disponible", "persona_no_disponible", "arbol_no_disponible", "sin_permiso",
+]);
 
 function contarMotivo(motivo: string, paso: Paso): void {
   if (DENEGADOS.has(motivo)) return;
-  if (motivo === "ficha_no_disponible" || motivo === "progenitor_no_disponible") {
+  if (FICHAS_QUE_FALTAN.has(motivo)) {
     trackBusinessMetric("arbol.ficha_no_disponible", 1, { paso });
   } else {
-    contarRechazo(motivo);
+    contarRechazo(motivo, paso === "anadir_pareja" || paso === "cambiar_pareja" ? paso : undefined);
   }
 }
 
@@ -81,6 +94,43 @@ export async function quitarProgenitorAction(arbolId: string, hijoId: string, pr
   const resultado = await quitarProgenitor(leerIdDeArbol(arbolId), filiacion);
   if (resultado.ok) revalidatePath("/", "layout");
   else contarMotivo(resultado.motivo, "quitar");
+  return resultado;
+}
+
+type ResultadoDePareja = Awaited<ReturnType<typeof anadirPareja | typeof cambiarPareja>>;
+
+/** Lo que sigue a añadir o cambiar una pareja: qué se repinta y qué se cuenta. */
+function anotar(resultado: ResultadoDePareja, operacion: OperacionDePareja): void {
+  if (resultado.ok || REPINTAN.has(resultado.motivo)) revalidatePath("/", "layout");
+  if (resultado.ok) return;
+  if (resultado.motivo === "datos_no_validos") {
+    for (const [campo, error] of Object.entries(resultado.errores)) contarRechazo(`${campo}.${error}`, operacion);
+  } else {
+    contarMotivo(resultado.motivo, operacion);
+  }
+}
+
+export async function anadirParejaAction(arbolId: string, personaId: string, datos: FormData) {
+  const pedido = { personaId: leerIdDePersona(personaId), elegidaId: leerElegida(datos), entrada: leerEntradaPareja(datos) };
+  const resultado = await anadirPareja(leerIdDeArbol(arbolId), pedido);
+  anotar(resultado, "anadir_pareja");
+  return resultado;
+}
+
+export async function cambiarParejaAction(arbolId: string, personaId: string, datos: FormData) {
+  const pedido = { personaId: leerIdDePersona(personaId), parejaId: leerIdDePareja(datos), entrada: leerEntradaPareja(datos) };
+  const resultado = await cambiarPareja(leerIdDeArbol(arbolId), pedido);
+  anotar(resultado, "cambiar_pareja");
+  return resultado;
+}
+
+export async function quitarParejaAction(arbolId: string, personaId: string, datos: FormData) {
+  const otraId = leerIdDePersona(leerCampo(datos, "otraId"));
+  const retirada = { personaId: leerIdDePersona(personaId), otraId, parejaId: leerIdDePareja(datos) };
+  const resultado = await quitarPareja(leerIdDeArbol(arbolId), retirada);
+  if (resultado.ok || REPINTAN.has(resultado.motivo)) revalidatePath("/", "layout");
+  // Quitar no tiene reglas que contar: de sus rechazos solo se anota la ficha que falta (plan 004, 3a)
+  if (!resultado.ok && FICHAS_QUE_FALTAN.has(resultado.motivo)) contarMotivo(resultado.motivo, "quitar_pareja");
   return resultado;
 }
 

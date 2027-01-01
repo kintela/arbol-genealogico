@@ -5,11 +5,12 @@ import { listarPersonas } from "@/features/arbol/application/listar-personas";
 import type { ArbolRepository } from "@/features/arbol/application/ports/arbol-repository";
 import { leerArbolId, type ArbolId } from "@/features/arbol/domain/arbol-id";
 import { validarNombreArbol, type NombreArbol } from "@/features/arbol/domain/nombre-arbol";
+import type { Pareja } from "@/features/arbol/domain/pareja";
 import type { Persona } from "@/features/arbol/domain/persona";
 import { leerPersonaId } from "@/features/arbol/domain/persona-id";
 import { createSupabaseArbolRepository } from "@/features/arbol/infrastructure/supabase-arbol-repository";
 import { createSupabaseMisArbolesRepository } from "@/features/arbol/infrastructure/supabase-mis-arboles-repository";
-import { cuentaCompleta, cuentaNueva, hacerMiembro, type Cuenta } from "../soporte/arboles";
+import { cuentaCompleta, cuentaNueva, hacerMiembro, parejaDe, parOrdenado, type Cuenta } from "../soporte/arboles";
 import { clienteNuevo } from "../soporte/cuentas";
 import { ejecutarSql } from "../soporte/sql";
 
@@ -60,6 +61,63 @@ async function abrir(repo: ArbolRepository, arbolId: ArbolId) {
   if (typeof apertura === "string") throw new Error(apertura);
   return apertura;
 }
+
+async function abrirConParejas(repo: ArbolRepository, arbolId: ArbolId) {
+  const apertura = await repo.abrirConParejas(arbolId);
+  if (typeof apertura === "string") throw new Error(apertura);
+  return apertura;
+}
+
+/** Sin las reglas de la base de datos: así se ve lo que no se podría haber guardado. */
+function parejaSinComprobar(arbolId: string, una: string, otra: string, inicio: string): void {
+  const { persona_a_id, persona_b_id } = parOrdenado(una, otra);
+  ejecutarSql(
+    `set session_replication_role = replica;
+     insert into public.parejas (arbol_id, persona_a_id, persona_b_id, tipo, inicio)
+     values (:'arbol', :'a', :'b', 'casados', nullif(:'inicio', ''));`,
+    { arbol: arbolId, a: persona_a_id, b: persona_b_id, inicio },
+  );
+}
+
+describe("leer el árbol con sus parejas", () => {
+  it("llegan con el árbol, con el tipo y las fechas guardadas", async () => {
+    const { repo, arbolId, juan, ana } = await conFamilia();
+    const id = parejaDe(arbolId, juan.id, ana.id, "separados");
+    ejecutarSql("update public.parejas set inicio = '1970-05', fin = '1990' where id = :'id';", { id });
+    const [personaAId, personaBId] = [juan.id, ana.id].sort();
+
+    const apertura = await abrirConParejas(repo, arbolId);
+
+    expect(apertura).toMatchObject({ nombre: "Familia Robles", rol: "propietario" });
+    expect(apertura.arbol.personas).toHaveLength(4);
+    expect(apertura.arbol.filiaciones).toHaveLength(1);
+    expect(apertura.arbol.parejas).toEqual([
+      { id, personaAId, personaBId, tipo: "separados", inicio: "1970-05", fin: "1990" },
+    ]);
+  });
+
+  it("el árbol ajeno y la falta de sesión se responden como en `abrir`", async () => {
+    const { arbolId: ajeno } = await conArbol("Familia Mar");
+    const { repo } = await conArbol();
+
+    expect(await repo.abrirConParejas(ajeno)).toBe("arbol_no_disponible");
+    expect(await createSupabaseArbolRepository(clienteNuevo()).abrirConParejas(ajeno)).toBe("sin_sesion");
+  });
+
+  it.each([
+    ["una fecha que no lo es", "ayer", false, "parejas.inicio"],
+    ["una persona que no está en el árbol", "", true, "parejas.persona"],
+  ])("%s es un fallo nuestro", async (_caso, inicio, conDesconocida, columna) => {
+    const { repo, arbolId, juan, ana } = await conFamilia();
+    parejaSinComprobar(arbolId, juan.id, conDesconocida ? randomUUID() : ana.id, inicio);
+
+    await expect(repo.abrirConParejas(arbolId)).rejects.toMatchObject({
+      name: "BusinessError",
+      code: "arbol.datos_corruptos",
+      message: expect.stringContaining(columna),
+    });
+  });
+});
 
 describe("el orden", () => {
   it("fichas y vínculos salen por orden de creación, no como estén guardadas las filas", async () => {
@@ -118,6 +176,176 @@ async function conFamilia() {
 }
 
 const LARGO = "a".repeat(101);
+
+const alta = (una: Persona, otra: Persona, cambios: { tipo?: string; inicio?: string; fin?: string } = {}) => ({
+  tipo: "anadir_pareja" as const,
+  dato: { personaAId: una.id, personaBId: otra.id, tipo: "casados", inicio: null, fin: null, ...cambios } as Omit<Pareja, "id">,
+});
+
+describe("añadir una pareja", () => {
+  it("guarda el tipo y las fechas, y se lee con su id", async () => {
+    const { repo, arbolId, juan, ana } = await conFamilia();
+    const [personaAId, personaBId] = [juan.id, ana.id].sort();
+
+    expect(await repo.guardar(arbolId, alta(juan, ana, { tipo: "pareja_de_hecho", inicio: "1970-05", fin: "1990" }))).toBeNull();
+
+    expect((await abrirConParejas(repo, arbolId)).arbol.parejas).toEqual([
+      { id: expect.any(String), personaAId, personaBId, tipo: "pareja_de_hecho", inicio: "1970-05", fin: "1990" },
+    ]);
+  });
+
+  it.each([
+    ["ficha_no_disponible", "ana", "nadie"],
+    ["uno_mismo", "ana", "ana"],
+    ["pareja_repetida", "eva", "ana"],
+    ["parentesco", "marta", "juan"],
+    ["no_coincidieron", "juan", "tatarabuela"],
+  ] as const)("traduce el rechazo %s", async (motivo, una, otra) => {
+    const familia = { ...(await conFamilia()), nadie: persona("Nadie"), tatarabuela: { ...persona("Sara"), defuncion: "1900" as Persona["defuncion"] } };
+    await familia.repo.guardar(familia.arbolId, { tipo: "crear_persona", dato: familia.tatarabuela });
+    await familia.repo.guardar(familia.arbolId, alta(familia.ana, familia.eva));
+
+    expect(await familia.repo.guardar(familia.arbolId, alta(familia[una], familia[otra]))).toEqual({ motivo });
+  });
+
+  it.each([
+    [{ tipo: "amigos" }, { tipo: "no_admitido" }],
+    [{ inicio: "1990-13" }, { inicio: "no_valida" }],
+    [{ inicio: "9999" }, { inicio: "futura" }],
+    [{ fin: "ayer" }, { fin: "no_valida" }],
+    [{ fin: "9999" }, { fin: "futura" }],
+    [{ inicio: "1990", fin: "1989" }, { fin: "anterior_al_inicio" }],
+  ])("traduce %j como error del campo, sin nombrar a nadie", async (cambios, errores) => {
+    const { repo, arbolId, ana, eva } = await conFamilia();
+
+    expect(await repo.guardar(arbolId, alta(ana, eva, cambios))).toStrictEqual({ motivo: "datos_no_validos", errores });
+  });
+
+  it.each([
+    [{ inicio: "1949" }, { inicio: "antes_de_nacer" }],
+    [{ inicio: "2002" }, { inicio: "tras_morir" }],
+    [{ fin: "1949" }, { fin: "antes_de_nacer" }],
+    [{ fin: "2002" }, { fin: "tras_morir" }],
+  ])("traduce %j como error del campo, con la persona a la que se refiere", async (cambios, errores) => {
+    const { repo, arbolId, juan, ana } = await conFamilia();
+    await repo.guardar(arbolId, { tipo: "editar_persona", dato: { ...juan, defuncion: "2001" as Persona["defuncion"] } });
+
+    expect(await repo.guardar(arbolId, alta(juan, ana, cambios))).toEqual({ motivo: "datos_no_validos", errores, nombrada: juan.id });
+  });
+
+  it("un Lector no la guarda", async () => {
+    const { arbolId, ana, eva } = await conFamilia();
+    const lector = await cuentaCompleta();
+    hacerMiembro(arbolId, lector, "lector");
+
+    const rechazo = await createSupabaseArbolRepository(lector.cliente).guardar(arbolId, alta(ana, eva));
+
+    expect(rechazo).toEqual({ motivo: "sin_permiso" });
+  });
+});
+
+/** La familia con Ana y Eva casadas desde 1970, y el cambio que se envía sobre esa pareja. */
+async function conPareja() {
+  const familia = await conFamilia();
+  await familia.repo.guardar(familia.arbolId, alta(familia.ana, familia.eva, { inicio: "1970" }));
+  const [guardada] = (await abrirConParejas(familia.repo, familia.arbolId)).arbol.parejas;
+  const cambio = (dato: { tipo?: string; inicio?: string | null; fin?: string | null } = {}) => ({
+    tipo: "cambiar_pareja" as const,
+    dato: { id: guardada!.id, tipo: "separados", inicio: null, fin: "1990", ...dato } as Pareja,
+  });
+  const parejas = async () => (await abrirConParejas(familia.repo, familia.arbolId)).arbol.parejas;
+  return { ...familia, guardada: guardada!, cambio, parejas };
+}
+
+describe("cambiar una pareja", () => {
+  it("guarda el tipo y las fechas, también vacías, y conserva el id y las personas", async () => {
+    const { repo, arbolId, guardada, cambio, parejas } = await conPareja();
+
+    expect(await repo.guardar(arbolId, cambio())).toBeNull();
+
+    expect(await parejas()).toEqual([{ ...guardada, tipo: "separados", inicio: null, fin: "1990" }]);
+  });
+  it.each([
+    [{ tipo: "amigos" }, { tipo: "no_admitido" }],
+    [{ fin: "1969" }, { fin: "anterior_al_inicio" }],
+  ])("traduce %j como error del campo, sin guardar nada", async (cambios, errores) => {
+    const { repo, arbolId, guardada, cambio, parejas } = await conPareja();
+
+    expect(await repo.guardar(arbolId, cambio({ inicio: "1970", ...cambios }))).toStrictEqual({ motivo: "datos_no_validos", errores });
+
+    expect(await parejas()).toEqual([guardada]);
+  });
+
+  it("una quitada y vuelta a crear no cambia: el id de la anterior ya no existe (RF-39)", async () => {
+    const { repo, arbolId, ana, eva, cambio, parejas } = await conPareja();
+    ejecutarSql("delete from public.parejas where arbol_id = :'arbol';", { arbol: arbolId });
+    await repo.guardar(arbolId, alta(ana, eva, { tipo: "pareja", inicio: "1975" }));
+    const nueva = await parejas();
+
+    expect(await repo.guardar(arbolId, cambio())).toEqual({ motivo: "pareja_no_disponible" });
+
+    expect(await parejas()).toEqual(nueva);
+  });
+
+  it("de dos cambios queda el último (RF-24)", async () => {
+    const { repo, arbolId, guardada, cambio, parejas } = await conPareja();
+
+    await repo.guardar(arbolId, cambio({ tipo: "casados" }));
+    await repo.guardar(arbolId, cambio({ tipo: "separados", fin: null }));
+
+    expect(await parejas()).toEqual([{ ...guardada, tipo: "separados", inicio: null, fin: null }]);
+  });
+
+  it("un Lector no la cambia: no encuentra la fila, y el caso de uso vuelve a mirar el rol (RF-26)", async () => {
+    const { arbolId, guardada, cambio, parejas } = await conPareja();
+    const lector = await cuentaCompleta();
+    hacerMiembro(arbolId, lector, "lector");
+
+    const rechazo = await createSupabaseArbolRepository(lector.cliente).guardar(arbolId, cambio());
+
+    expect(rechazo).toEqual({ motivo: "pareja_no_disponible" });
+    expect(await parejas()).toEqual([guardada]);
+  });
+
+});
+
+describe("quitar una pareja", () => {
+  const quitar = (id: Pareja["id"]) => ({ tipo: "quitar_pareja" as const, dato: { id } });
+
+  it("borra solo esa, y quedan las personas y las demás parejas (RF-21)", async () => {
+    const { repo, arbolId, ana, juan, guardada, parejas } = await conPareja();
+    await repo.guardar(arbolId, alta(ana, juan));
+    const otra = (await parejas()).find(({ id }) => id !== guardada.id)!;
+    const antes = (await abrir(repo, arbolId)).arbol;
+
+    expect(await repo.guardar(arbolId, quitar(guardada.id))).toBeNull();
+
+    expect(await parejas()).toEqual([otra]);
+    expect((await abrir(repo, arbolId)).arbol).toEqual(antes);
+  });
+
+  it("una que ya no está no toca la que se creó después (RF-39)", async () => {
+    const { repo, arbolId, ana, eva, guardada, parejas } = await conPareja();
+    expect(await repo.guardar(arbolId, quitar(guardada.id))).toBeNull();
+    await repo.guardar(arbolId, alta(ana, eva, { tipo: "pareja" }));
+    const nueva = await parejas();
+
+    expect(await repo.guardar(arbolId, quitar(guardada.id))).toEqual({ motivo: "pareja_no_disponible" });
+
+    expect(await parejas()).toEqual(nueva);
+  });
+
+  it("un Lector no la quita: no encuentra la fila (RF-26)", async () => {
+    const { arbolId, guardada, parejas } = await conPareja();
+    const lector = await cuentaCompleta();
+    hacerMiembro(arbolId, lector, "lector");
+
+    const rechazo = await createSupabaseArbolRepository(lector.cliente).guardar(arbolId, quitar(guardada.id));
+
+    expect(rechazo).toEqual({ motivo: "pareja_no_disponible" });
+    expect(await parejas()).toEqual([guardada]);
+  });
+});
 
 describe("los rechazos de una ficha", () => {
   it.each([
@@ -179,6 +407,24 @@ describe("editar una ficha", () => {
   });
 });
 
+describe("editar una ficha con parejas", () => {
+  it.each([
+    [{ nacimiento: "1975" }, { nacimiento: "tras_inicio" }],
+    [{ defuncion: "1960" }, { defuncion: "antes_del_inicio" }],
+  ])("%j: traduce el rechazo y da el id de la pareja", async (fechas, errores) => {
+    const { repo, arbolId, juan, ana } = await conFamilia();
+    parejaSinComprobar(arbolId, juan.id, ana.id, "1970");
+
+    const dato = { ...ana, ...fechas } as Persona;
+
+    expect(await repo.guardar(arbolId, { tipo: "editar_persona", dato })).toEqual({
+      motivo: "datos_no_validos",
+      errores,
+      nombrada: juan.id,
+    });
+  });
+});
+
 describe("los progenitores", () => {
   it.each([
     ["ficha_no_disponible", "ana", "nadie"],
@@ -202,6 +448,16 @@ describe("los progenitores", () => {
     expect(await anadir(juan, nacida(marta, "1980"))).toEqual({ motivo: "ciclo" });
     await repo.guardar(arbolId, { tipo: "editar_persona", dato: nacida(eva, "1975") });
     expect(await anadir(eva, marta)).toEqual({ motivo: "edad_minima" });
+  });
+
+  it("pareja_parentesco trae las dos personas de la pareja", async () => {
+    const { repo, arbolId, juan, ana } = await conFamilia();
+    await repo.guardar(arbolId, alta(juan, ana));
+    const dato = { hijoId: ana.id, progenitorId: juan.id };
+
+    const rechazo = await repo.guardar(arbolId, { tipo: "anadir_filiacion", dato });
+
+    expect(rechazo).toEqual({ motivo: "pareja_parentesco", pareja: [juan.id, ana.id].sort() });
   });
 
   it("se quitan, y quitar el que ya no está se dice", async () => {

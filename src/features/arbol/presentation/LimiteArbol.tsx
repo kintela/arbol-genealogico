@@ -11,7 +11,7 @@ import { FeatureBoundary } from "@/shared/components/FeatureBoundary";
  * captura los fallos al pintar, no los que ocurren en un clic ni los rechazos como "ciclo". 
  * Esos no son errores inesperados: llegan en el resultado de la acción.
 */
-export function LimiteArbol({ children }: { children: ReactNode }) {
+export function LimiteArbol({ children, mensaje }: { children: ReactNode; mensaje?: string }) {
   const router = useRouter();//Es el objeto de Next para navegar.
   return (
 //FeatureBoundary es el componente común que captura el error, y LimiteArbol solo lo configura:
@@ -20,7 +20,7 @@ export function LimiteArbol({ children }: { children: ReactNode }) {
 //Por qué hace falta refresh(): 
 // si el fallo fue al leer el árbol en el servidor, volver a pintar lo mismo daría el mismo error. 
 // Hay que pedir los datos otra vez.
-    <FeatureBoundary feature="arbol" onRetry={() => router.refresh()}>
+    <FeatureBoundary feature="arbol" mensaje={mensaje} onRetry={() => router.refresh()}>
       {children}
     </FeatureBoundary>
   );

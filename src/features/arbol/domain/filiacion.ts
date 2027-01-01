@@ -1,13 +1,20 @@
 // Añade y quita progenitores (padres) de una persona y rechaza los parentescos imposibles. 
 // Una Filiacion es solo una pareja de ids: "este hijo tiene este progenitor".
-// Rechaza uno mismo, el vínculo repetido, el tercero, los ciclos y menos de 12 años de diferencia, y da un solo motivo en ese orden.
+// Rechaza uno mismo, el vínculo repetido, el tercero, los ciclos, menos de 12 años de diferencia y dejar a una pareja
+// como ascendiente y descendiente, y da un solo motivo en ese orden.
 import type { Arbol, Cambio, Filiacion, FiliacionPedida, Resultado } from "./arbol";
 import { primerDiaTrasAnios, ultimoDia, type FechaParcial } from "./fecha-parcial";
 import { ordenarPersonas } from "./orden";
-import type { Persona } from "./persona";
+import type { ArbolConParejas, Pareja } from "./pareja";
+import { soloNombre, type Persona } from "./persona";
 import type { PersonaId } from "./persona-id";
 
-export type MotivoRechazo = "ficha_no_disponible" | "uno_mismo" | "vinculo_repetido" | "maximo_progenitores" | "ciclo" | "edad_minima";
+export type MotivoRechazo = "ficha_no_disponible" | "uno_mismo" | "vinculo_repetido" | "maximo_progenitores" | "ciclo" | "edad_minima" | "pareja_parentesco";
+
+export type ResultadoDeVinculo =
+  | { readonly ok: true }
+  /** `pareja` son las dos personas que se quedarían en línea, en el orden de la lista. */
+  | { readonly ok: false; readonly motivo: MotivoRechazo; readonly pareja?: readonly Persona[] };
 
 export const MAX_PROGENITORES = 2;
 export const EDAD_MINIMA_PROGENITOR = 12;
@@ -25,14 +32,19 @@ export function progenitoresDe(arbol: Arbol, hijoId: PersonaId): readonly Person
   return idsDeProgenitores(arbol, hijoId).flatMap((id) => arbol.personas.filter((persona) => persona.id === id));
 }
 
-/** Hay ciclo si el hijo ya es antepasado, a cualquier distancia, de quien va a ser su progenitor. */
-function creaCiclo(arbol: Arbol, { hijoId, progenitorId }: Filiacion): boolean {
+/** Los antepasados de una persona, a cualquier distancia. */
+export function ascendientesDe(arbol: Arbol, id: PersonaId): ReadonlySet<PersonaId> {
   // Un Set recorre también lo que se le añade mientras tanto, y visita a cada antepasado una sola vez
-  const antepasados = new Set([progenitorId]);
-  for (const id of antepasados) {
-    for (const anterior of idsDeProgenitores(arbol, id)) antepasados.add(anterior);
+  const ascendientes = new Set(idsDeProgenitores(arbol, id));
+  for (const ascendiente of ascendientes) {
+    for (const anterior of idsDeProgenitores(arbol, ascendiente)) ascendientes.add(anterior);
   }
-  return antepasados.has(hijoId);
+  return ascendientes;
+}
+
+/** Hay ciclo si el hijo ya es antepasado de quien va a ser su progenitor. */
+function creaCiclo(arbol: Arbol, { hijoId, progenitorId }: Filiacion): boolean {
+  return ascendientesDe(arbol, progenitorId).has(hijoId);
 }
 
 /** Si falta alguno de los dos nacimientos, no hay nada que comprobar. */
@@ -46,7 +58,24 @@ function puedeSerProgenitor(arbol: Arbol, { hijoId, progenitorId }: Filiacion): 
   return cumpleEdadMinima(nacimientoDe(progenitorId), nacimientoDe(hijoId));
 }
 
-function motivoDeRechazo(arbol: Arbol, filiacion: Filiacion): MotivoRechazo | undefined {
+/**
+ * RF-14 de la spec 004: las parejas en las que, con el vínculo, una pasaría a ser ascendiente de la otra. Se
+ * devuelve la que se nombra: la que tenga primero a la primera persona de la lista y, a igualdad, a la segunda.
+ */
+function parejaAfectada(arbol: ArbolConParejas, { hijoId, progenitorId }: Filiacion): readonly Persona[] | undefined {
+  const arriba = new Set([progenitorId, ...ascendientesDe(arbol, progenitorId)]);
+  const abajo = (id: PersonaId) => id === hijoId || ascendientesDe(arbol, id).has(hijoId);
+  const afectadas = arbol.parejas.filter(
+    ({ personaAId: a, personaBId: b }) => (arriba.has(a) && abajo(b)) || (arriba.has(b) && abajo(a)),
+  );
+  const lista = ordenarPersonas(arbol.personas);
+  const lugares = ({ personaAId, personaBId }: Pareja) =>
+    [personaAId, personaBId].map((id) => lista.findIndex((persona) => persona.id === id)).sort((a, b) => a - b);
+  const [primera] = afectadas.map(lugares).sort(([a, b], [c, d]) => a! - c! || b! - d!);
+  return primera?.map((lugar) => lista[lugar]!);
+}
+
+function motivoDeRechazo(arbol: Arbol, filiacion: Filiacion): Exclude<MotivoRechazo, "pareja_parentesco"> | undefined {
   const { hijoId, progenitorId } = filiacion;
   if (!existe(arbol, hijoId) || !existe(arbol, progenitorId)) return "ficha_no_disponible";
   if (hijoId === progenitorId) return "uno_mismo";
@@ -57,14 +86,12 @@ function motivoDeRechazo(arbol: Arbol, filiacion: Filiacion): MotivoRechazo | un
   return puedeSerProgenitor(arbol, filiacion) ? undefined : "edad_minima";
 }
 
-export function anadirProgenitor(arbol: Arbol, filiacion: Filiacion): Cambio<Resultado<MotivoRechazo>> {
+export function anadirProgenitor(arbol: ArbolConParejas, filiacion: Filiacion): Cambio<ResultadoDeVinculo> {
   const motivo = motivoDeRechazo(arbol, filiacion);
   if (motivo) return { arbol, resultado: { ok: false, motivo } };
+  const pareja = parejaAfectada(arbol, filiacion);
+  if (pareja) return { arbol, resultado: { ok: false, motivo: "pareja_parentesco", pareja } };
   return { arbol: { ...arbol, filiaciones: [...arbol.filiaciones, filiacion] }, resultado: { ok: true } };
-}
-
-function soloNombre({ nombre, apellidos }: Persona) {
-  return { nombre, apellidos };
 }
 
 /** Los nombres de un vínculo, para explicar el rechazo por los 12 años. */

@@ -276,3 +276,29 @@ describe("guardar una ficha sin acceso", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Tu rol en este árbol solo permite consultar.");
   });
 });
+
+describe("las fechas que no encajan con las parejas (004: RF-19, RF-38 y RF-45)", () => {
+  it("muestra cada mensaje en su campo, con el nombre de esa pareja, y conserva lo escrito", async () => {
+    vi.mocked(editarPersonaAction).mockResolvedValue({
+      ok: false,
+      motivo: "datos_no_validos",
+      errores: { nacimiento: "tras_inicio", defuncion: "antes_del_fin" },
+      nombrados: { nacimiento: { nombre: "Marta", apellidos: "Gil Sanz" }, defuncion: { nombre: "Eva", apellidos: "Mar Rey" } },
+    });
+    const { user } = renderWithProviders(<FormularioPersona arbolId={ARBOL} persona={EVA} />);
+    await user.clear(campo("Fecha de nacimiento"));
+    await user.type(campo("Fecha de nacimiento"), "1891");
+    await user.click(guardar());
+
+    const formato = "Formato: AAAA, AAAA-MM o AAAA-MM-DD.";
+    expect(campo("Fecha de nacimiento")).toHaveAccessibleDescription(
+      `${formato} La fecha de nacimiento no encaja: es posterior al inicio de la relación con Marta Gil Sanz.`,
+    );
+    expect(campo("Fecha de defunción")).toHaveAccessibleDescription(
+      `${formato} La fecha de defunción no encaja: es anterior al fin de la relación con Eva Mar Rey.`,
+    );
+    expect(campo("Fecha de nacimiento")).toBeInvalid();
+    expect(campo("Fecha de nacimiento")).toHaveValue("1891");
+    expect(push).not.toHaveBeenCalled();
+  });
+});
