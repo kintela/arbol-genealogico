@@ -81,3 +81,12 @@ export function primerDiaTrasAnios(fecha: FechaParcial, anios: number): string {
   if (mesYDia === "-02-29" && !esBisiesto(anio)) return `${anioIso}-03-01`;
   return `${anioIso}${mesYDia}`;
 }
+
+export type ErrorFecha = "no_valida" | "futura";
+
+/** La fecha que se ha escrito en un campo, ya recortado. Vacío es que no se sabe. */
+export function leerFecha(texto: string, hoy: FechaParcial): { fecha: FechaParcial | null; error?: ErrorFecha } {
+  if (!texto) return { fecha: null };
+  if (!esFechaParcial(texto)) return { fecha: null, error: "no_valida" };
+  return esSeguroAnterior(hoy, texto) ? { fecha: texto, error: "futura" } : { fecha: texto };
+}

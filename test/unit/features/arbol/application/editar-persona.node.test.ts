@@ -1,10 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import { anadirProgenitor } from "@/features/arbol/application/anadir-progenitor";
+import { cambiarPareja } from "@/features/arbol/application/cambiar-pareja";
 import { crearPersona } from "@/features/arbol/application/crear-persona";
 import { editarPersona } from "@/features/arbol/application/editar-persona";
 import { createInMemoryArbolRepository } from "@/features/arbol/infrastructure/in-memory-arbol-repository";
 import type { Arbol, Filiacion } from "@/features/arbol/domain/arbol";
 import type { FechaParcial } from "@/features/arbol/domain/fecha-parcial";
+import type { Pareja } from "@/features/arbol/domain/pareja";
+import { leerParejaId } from "@/features/arbol/domain/pareja-id";
 import type { EntradaPersona } from "@/features/arbol/domain/persona";
 import type { PersonaId } from "@/features/arbol/domain/persona-id";
 import { ARBOL, almacenDe, arbolDe, entrada, HOY, persona } from "./datos";
@@ -118,6 +121,73 @@ describe("editarPersona: 12 años de diferencia", () => {
     const { personas, filiaciones } = almacen.arbol;
     expect(personas[0]?.nacimiento).toBe("1900");
     expect(filiaciones).toEqual([]);
+  });
+});
+
+const JUAN_Y_MARTA: Pareja = {
+  id: leerParejaId(idDe("pareja1"))!,
+  personaAId: idDe("juan"),
+  personaBId: idDe("marta"),
+  tipo: "casados",
+  inicio: null,
+  fin: null,
+};
+
+describe("editarPersona: las parejas", () => {
+  const conPareja = () => {
+    const almacen = almacenDe(arbolDe(["juan", "marta"]), { parejas: [{ ...JUAN_Y_MARTA, inicio: "1890" as FechaParcial }] });
+    return { almacen, repo: createInMemoryArbolRepository(almacen) };
+  };
+  const NACE_EN_1891 = { id: idDe("juan"), entrada: entrada({ nombre: "Joan", nacimiento: "1891" }), hoy: HOY };
+
+  it("rechaza lo que no encaja, nombra a la pareja y no guarda nada", async () => {
+    const { almacen, repo } = conPareja();
+
+    const resultado = await editarPersona({ repo, avisar: vi.fn() })(ARBOL, NACE_EN_1891);
+
+    expect(resultado).toEqual({
+      ok: false,
+      motivo: "datos_no_validos",
+      errores: { nacimiento: "tras_inicio" },
+      nombrados: { nacimiento: { nombre: "marta", apellidos: "" } },
+    });
+    expect(almacen.arbol.personas[0]?.nombre).toBe("juan");
+  });
+
+  it("si solo rechaza el almacén, nombra a quien este dice y avisa del desacuerdo", async () => {
+    const almacen = almacenDe(arbolDe(["juan", "marta"]));
+    const repo = createInMemoryArbolRepository(almacen);
+    vi.spyOn(repo, "guardar").mockResolvedValue({
+      motivo: "datos_no_validos",
+      errores: { nacimiento: "tras_inicio" },
+      nombrada: idDe("marta"),
+    });
+    const avisar = vi.fn();
+
+    const resultado = await editarPersona({ repo, avisar })(ARBOL, NACE_EN_1891);
+
+    expect(resultado).toEqual({
+      ok: false,
+      motivo: "datos_no_validos",
+      errores: { nacimiento: "tras_inicio" },
+      nombrados: { nacimiento: { nombre: "marta", apellidos: "" } },
+    });
+    expect(avisar).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining("nacimiento.tras_inicio") }));
+  });
+
+  it("poner el inicio y cambiar el nacimiento a la vez: se acepta una", async () => {
+    const almacen = almacenDe(arbolDe(["juan", "marta"]), { parejas: [JUAN_Y_MARTA] });
+    const puertos = { repo: createInMemoryArbolRepository(almacen), avisar: vi.fn() };
+    const cambio = { personaId: idDe("juan"), parejaId: JUAN_Y_MARTA.id, entrada: { tipo: "casados", inicio: "1890", fin: "" } };
+
+    const [inicio, nacimiento] = await Promise.all([
+      cambiarPareja(puertos)(ARBOL, cambio, HOY),
+      editarPersona(puertos)(ARBOL, NACE_EN_1891),
+    ]);
+
+    expect(inicio).toEqual({ ok: true });
+    expect(nacimiento).toMatchObject({ ok: false, errores: { nacimiento: "tras_inicio" } });
+    expect(puertos.avisar).not.toHaveBeenCalled();
   });
 });
 

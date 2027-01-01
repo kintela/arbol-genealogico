@@ -5,6 +5,8 @@ import { leerRol, type Rol } from "../domain/acceso";
 import type { Filiacion } from "../domain/arbol";
 import { leerArbolId, type ArbolId } from "../domain/arbol-id";
 import { esFechaParcial, type FechaParcial } from "../domain/fecha-parcial";
+import { leerTipoDePareja, type Pareja } from "../domain/pareja";
+import { leerParejaId } from "../domain/pareja-id";
 import type { Persona } from "../domain/persona";
 import { leerPersonaId, type PersonaId } from "../domain/persona-id";
 
@@ -37,6 +39,21 @@ export function aPersona({ id, nombre, apellidos, nacimiento, defuncion }: FilaP
 
 export function aFiliacion({ hijo_id, progenitor_id }: Readonly<Record<"hijo_id" | "progenitor_id", string>>): Filiacion {
   return { hijoId: aPersonaId(hijo_id), progenitorId: aPersonaId(progenitor_id) };
+}
+
+type FilaPareja = Readonly<Record<"id" | "persona_a_id" | "persona_b_id" | "tipo", string> & Record<"inicio" | "fin", string | null>>;
+
+/** `personas` son las del mismo árbol: una pareja no puede unir a nadie que no esté en él. */
+export function aPareja({ id, persona_a_id, persona_b_id, tipo, inicio, fin }: FilaPareja, personas: readonly Persona[]): Pareja {
+  const enElArbol = (texto: string) => exigir(personas.find((persona) => persona.id === texto)?.id ?? null, "parejas.persona");
+  return {
+    id: exigir(leerParejaId(id), "parejas.id"),
+    personaAId: enElArbol(persona_a_id),
+    personaBId: enElArbol(persona_b_id),
+    tipo: exigir(leerTipoDePareja(tipo), "parejas.tipo"),
+    inicio: aFecha(inicio, "parejas.inicio"),
+    fin: aFecha(fin, "parejas.fin"),
+  };
 }
 
 /** El rol de quien pregunta: RLS solo devuelve su fila de `miembros`. Si no lo conocemos, `null`. */

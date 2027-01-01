@@ -9,7 +9,7 @@ Desarrolla las HU de `docs/requisitos.md` y sirve para cualquier familia. Alcanc
 | `Arbol` | id, nombre, propietario | Un árbol puede compartirse con varias cuentas. Cada cuenta tiene como máximo un árbol propio (D8). |
 | `Persona` | id, arbolId, nombre, apellidos, nacimiento?, defuncion?, notas?, posicion {x,y}? | Fechas parciales (solo año, o desconocida). El Excel tiene fichas "sin datos". |
 | `Filiacion` | arbolId, padreId, hijoId | Arista dirigida progenitor → hijo. Una persona tiene 0..2 progenitores. |
-| `Pareja` | arbolId, personaAId, personaBId, estado (casados, pareja, separados), fechaBoda? | Simétrica. Se guarda con A < B para que (A,B) y (B,A) sean la misma pareja. |
+| `Pareja` | id, arbolId, personaAId, personaBId, tipo (casados, separados, pareja de hecho, pareja), inicio?, fin? | Simétrica. Se guarda con A < B para que (A,B) y (B,A) sean la misma pareja. |
 | `Miembro` | arbolId, usuarioId, rol (propietario, editor, lector) | Controla quién puede editar. |
 | `Invitacion` | arbolId, email, rol, token, caduca | Para el correo de invitación. |
 
@@ -18,7 +18,7 @@ Desarrolla las HU de `docs/requisitos.md` y sirve para cualquier familia. Alcanc
 1. Nadie es su propio progenitor ni su propia pareja.
 2. Una filiación no crea ciclos (`creaCiclo`).
 3. Una persona tiene como máximo 2 progenitores.
-4. La pareja es simétrica y única por par de personas.
+4. La pareja es simétrica y única por par de personas. No puede unir a un ascendiente con su descendiente (tampoco al añadir un progenitor) ni a dos personas que seguro no coincidieron en vida. Sus fechas, parciales y opcionales, se rechazan cuando es seguro que el fin es anterior al inicio o que no encajan con un nacimiento o una defunción (spec 004).
 5. El progenitor es al menos 12 años mayor que el hijo, cuando ambos nacimientos se conocen. Con fechas parciales solo se bloquea si no puede cumplirse en ningún caso.
 6. Las personas, filiaciones y parejas de un árbol pertenecen todas a ese árbol.
 7. Solo propietario y editor modifican. El lector solo consulta.
@@ -40,7 +40,7 @@ erDiagram
   ARBOL { uuid id PK  text nombre  uuid propietario_id }
   PERSONA { uuid id PK  uuid arbol_id FK  text nombre  text apellidos  text nacimiento  text defuncion  text notas  real pos_x  real pos_y }
   FILIACION { uuid arbol_id FK  uuid padre_id FK  uuid hijo_id FK }
-  PAREJA { uuid arbol_id FK  uuid persona_a FK  uuid persona_b FK  text estado  text fecha_boda }
+  PAREJA { uuid id PK  uuid arbol_id FK  uuid persona_a FK  uuid persona_b FK  text tipo  text inicio  text fin }
   MIEMBRO { uuid arbol_id FK  uuid usuario_id  text rol }
   INVITACION { uuid id PK  uuid arbol_id FK  text email  text rol  text token  timestamptz caduca }
 ```

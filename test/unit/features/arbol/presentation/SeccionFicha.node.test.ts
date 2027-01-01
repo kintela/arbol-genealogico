@@ -1,11 +1,13 @@
 import { io } from "next/cache";
 import { redirect } from "next/navigation";
+import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { verFicha } from "@/features/arbol/composition";
 import { Ficha } from "@/features/arbol/presentation/Ficha";
 import { FichaNoDisponible } from "@/features/arbol/presentation/FichaNoDisponible";
 import { ArbolNoDisponible } from "@/features/arbol/presentation/ArbolNoDisponible";
 import { SeccionFicha } from "@/features/arbol/presentation/SeccionFicha";
+import { SeccionParejas } from "@/features/arbol/presentation/SeccionParejas";
 import { trackBusinessMetric, trail } from "@/shared/observability/track";
 import { idDe } from "../../../../utils/persona-id";
 import { ARBOL } from "../application/datos";
@@ -35,7 +37,10 @@ describe("SeccionFicha", () => {
     expect(trail).toHaveBeenCalledWith("arbol", "Abrir ficha");
     expect(verFicha).toHaveBeenCalledWith(ARBOL, idDe("ana"));
     expect(seccion.type).toBe(Ficha);
-    expect(seccion.props).toEqual({ arbolId: ARBOL, ficha: FICHA, puedeEditar: true });
+    expect(seccion.props).toMatchObject({ arbolId: ARBOL, ficha: FICHA, puedeEditar: true });
+    const { parejas } = seccion.props as { parejas: ReactElement };
+    expect(parejas.type).toBe(SeccionParejas);
+    expect(parejas.props).toEqual({ arbolId: ARBOL, id: idDe("ana") });
     expect(trackBusinessMetric).toHaveBeenCalledExactlyOnceWith("arbol.ficha_abierta", 1);
   });
 

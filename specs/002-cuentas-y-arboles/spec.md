@@ -3,6 +3,8 @@
 - **Issue:** #18
 - **Origen:** HU-01, HU-17 y HU-18; HU-04 y HU-05 (lo que dejó pendiente la spec 001); RNF-1 (contraseñas), RNF-2, RNF-6, RNF-7 y RNF-8 (solo árboles privados); D3, D7, D8 y D9 (solo árboles privados)
 
+> La spec 004 (#23) extiende a las parejas RF-19, RF-21, RF-23, RF-24, RF-28, RF-31, RF-43 y RF-45, y amplía RF-30 y RF-40. Detalle en `specs/004-registrar-parejas/spec.md`, «Cambios sobre specs anteriores».
+
 ## Contexto y objetivo
 Hoy cualquiera que abra la web ve y cambia el mismo árbol, y los datos se pierden al reiniciar el servidor. Esta spec hace que cada persona tenga su cuenta, cree el árbol de su familia y lo conserve, sin que otras familias puedan verlo ni tocarlo. Es la base que necesitan las invitaciones, las fotos y cualquier uso con datos reales.
 

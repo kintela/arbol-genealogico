@@ -1,4 +1,5 @@
 import { screen, within } from "@testing-library/react";
+import { use, type ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import type { FechaParcial } from "@/features/arbol/domain/fecha-parcial";
 import type { Ficha as DatosDeFicha } from "@/features/arbol/domain/ficha";
@@ -8,7 +9,12 @@ import { renderWithProviders } from "../../../../utils/render";
 import { idDe } from "../../../../utils/persona-id";
 import { ARBOL } from "../application/datos";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ bfcacheId: "visita" }) }));
+const refresh = vi.fn();
+vi.mock("@/shared/observability/report", () => ({ reportError: vi.fn(), canAskFeedback: vi.fn(), askFeedback: vi.fn() }));
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<typeof import("next/navigation")>()),
+  useRouter: () => ({ bfcacheId: "visita", refresh }),
+}));
 vi.mock("@/features/arbol/presentation/actions", () => ({ anadirProgenitorAction: vi.fn(), quitarProgenitorAction: vi.fn() }));
 
 function persona(id: string, nombre: string, resto: { apellidos?: string; nacimiento?: string; defuncion?: string } = {}): Persona {
@@ -20,9 +26,9 @@ const ANA = persona("ana", "Ana", { apellidos: "Robles", nacimiento: "1867-03", 
 const LUIS = persona("luis", "Luis", { apellidos: "Gil", nacimiento: "1840-03-12" });
 const EVA = persona("eva", "Eva");
 
-function pintar(cambios: Partial<DatosDeFicha> = {}, puedeEditar = true) {
+function pintar(cambios: Partial<DatosDeFicha> = {}, puedeEditar = true, parejas: ReactNode = <p>las parejas</p>) {
   const ficha = { persona: ANA, progenitores: [], candidatos: [EVA], puedeAnadirProgenitor: true, ...cambios };
-  return renderWithProviders(<Ficha arbolId={ARBOL} ficha={ficha} puedeEditar={puedeEditar} />);
+  return renderWithProviders(<Ficha arbolId={ARBOL} ficha={ficha} puedeEditar={puedeEditar} parejas={parejas} />);
 }
 
 const dato = (termino: string) => screen.getByText(termino, { selector: "dt" }).nextElementSibling;
@@ -100,5 +106,51 @@ describe("Ficha para un Lector (RF-23)", () => {
     pintar({ candidatos: [] }, false);
 
     expect(screen.queryByText("No hay a quién elegir como progenitor.")).not.toBeInTheDocument();
+  });
+});
+
+describe("Ficha, el hueco de las parejas", () => {
+  const PENDIENTE = new Promise<never>(() => {});
+  function Cargando(): never {
+    return use(PENDIENTE);
+  }
+
+  it("va bajo su título, tras los progenitores", () => {
+    pintar();
+
+    expect(screen.getByRole("heading", { level: 2, name: "Parejas" })).toBeInTheDocument();
+    expect(screen.getByText("las parejas")).toBeInTheDocument();
+  });
+
+  it("mientras se cargan lo dice, sin decir que no tiene, y el resto de la ficha se ve (RF-42)", () => {
+    pintar({ progenitores: [LUIS] }, true, <Cargando />);
+
+    expect(screen.getByText("Cargando las parejas…")).toHaveAttribute("role", "status");
+    expect(screen.queryByText("No tiene parejas registradas.")).not.toBeInTheDocument();
+    expect(progenitores()).toBeInTheDocument();
+    expect(dato("Nombre")).toHaveTextContent("Ana");
+  });
+
+  it("si no se pueden cargar, lo dice con «Reintentar», sin ofrecer añadir, y el resto sigue a la vista (RF-43)", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {}); // React registra el error capturado
+    let falla = true;
+    function Carga() {
+      if (falla) throw new Error("fallo al leer");
+      return <p>las parejas</p>;
+    }
+    refresh.mockImplementation(() => {
+      falla = false;
+    });
+    const { user } = pintar({ progenitores: [LUIS] }, true, <Carga />);
+
+    expect(screen.getByRole("alert")).toHaveTextContent("No se han podido cargar las parejas.");
+    expect(screen.queryByText("No tiene parejas registradas.")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /pareja/i })).not.toBeInTheDocument();
+    expect(progenitores()).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Añadir progenitor" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(screen.getByText("las parejas")).toBeInTheDocument();
   });
 });

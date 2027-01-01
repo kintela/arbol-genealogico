@@ -1,8 +1,9 @@
-// Reglas de los progenitores en Postgres (plan 002: P15; RF-21 y RF-30).
+// Reglas de los progenitores en Postgres (plan 002: P15; RF-21 y RF-30; plan 004: P5; RF-14).
 import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
-import { CASOS_DE_PROGENITORES, separar, type CasoProgenitores, type Vinculo } from "../../casos/progenitores";
-import { arbolDe, cuentaCompleta, hacerMiembro, personaEn, progenitorDe, type Cuenta } from "../soporte/arboles";
+import { CASOS_DE_PROGENITORES, separar, separarPar, type CasoProgenitores, type Vinculo } from "../../casos/progenitores";
+import { ejecutarSql } from "../soporte/sql";
+import { arbolDe, cuentaCompleta, hacerMiembro, parejaDe, personaEn, progenitorDe, type Cuenta } from "../soporte/arboles";
 
 let ana: Cuenta;
 beforeAll(async () => {
@@ -10,9 +11,16 @@ beforeAll(async () => {
 });
 
 /** Un árbol con las personas y los vínculos de partida, montado con SQL de administración. */
-function partida({ personas, filiaciones }: Pick<CasoProgenitores, "personas" | "filiaciones">) {
+function partida({ personas, rotulos = {}, filiaciones, parejas = [] }: Omit<CasoProgenitores, "caso" | "operacion" | "resultado">) {
   const arbol = arbolDe(ana, "Familia Robles");
-  const ids = new Map(Object.entries(personas).map(([nombre, nacimiento]) => [nombre, personaEn(arbol, nombre, nacimiento)]));
+  const ids = new Map(
+    Object.entries(personas).map(([clave, nacimiento]) => {
+      const { nombre = clave, apellidos = "" } = rotulos[clave] ?? {};
+      const id = personaEn(arbol, nombre, nacimiento);
+      if (apellidos) ejecutarSql("update public.personas set apellidos = :'apellidos' where id = :'id';", { id, apellidos });
+      return [clave, id];
+    }),
+  );
   // Quien no está en el árbol es un id que no existe
   const id = (nombre: string) => ids.get(nombre) ?? ids.set(nombre, randomUUID()).get(nombre)!;
   const fila = (vinculo: Vinculo) => {
@@ -20,6 +28,10 @@ function partida({ personas, filiaciones }: Pick<CasoProgenitores, "personas" | 
     return { arbol_id: arbol, hijo_id: id(hijo), progenitor_id: id(progenitor) };
   };
   for (const vinculo of filiaciones) progenitorDe(arbol, fila(vinculo).hijo_id, fila(vinculo).progenitor_id);
+  for (const par of parejas) {
+    const [una, otra] = separarPar(par);
+    parejaDe(arbol, id(una), id(otra));
+  }
   return { arbol, id, fila };
 }
 
@@ -55,6 +67,10 @@ describe("las reglas de los progenitores, en Postgres", () => {
       // El detalle lleva los dos id, para poder nombrarlos
       const pares = caso.resultado.vinculos!.map((vinculo) => `${arbol.fila(vinculo).progenitor_id} ${arbol.fila(vinculo).hijo_id}`);
       expect(error.details).toBeOneOf(pares);
+    }
+    if (caso.resultado.pareja) {
+      // El detalle lleva los dos id de la misma pareja que nombra la aplicación
+      expect(error?.details?.split(" ").sort()).toEqual(separarPar(caso.resultado.pareja).map(arbol.id).sort());
     }
   });
 });
@@ -115,7 +131,9 @@ describe("a quien no puede escribir en el árbol, el rechazo no le revela nada",
     const luis = await cuentaCompleta();
     const arbol = partida({ personas: { Ana: "1867", Luis: "1900", Eva: "" }, filiaciones: ["Eva > Ana"] });
     if (rol) hacerMiembro(arbol.arbol, luis, rol);
-    const vinculos = ["Eva > Ana", "Ana > Eva", "Ana > Ana", "Luis > Ana", "Nadie > Ana"] as const;
+    parejaDe(arbol.arbol, arbol.id("Ana"), arbol.id("Luis"));
+    // El último emparentaría en línea a la pareja
+    const vinculos = ["Eva > Ana", "Ana > Eva", "Ana > Ana", "Luis > Ana", "Nadie > Ana", "Ana > Luis"] as const;
 
     const codigos = [];
     for (const vinculo of vinculos) {

@@ -38,7 +38,12 @@ insert into public.miembros (arbol_id, usuario_id, rol) values
 
 insert into public.personas (id, arbol_id, nombre, apellidos, nacimiento) values
   ('5eed0000-0000-4000-8000-0000000000f1', '5eed0000-0000-4000-8000-0000000000a1', 'Juan', 'Robles', '1842'),
-  ('5eed0000-0000-4000-8000-0000000000f2', '5eed0000-0000-4000-8000-0000000000a1', 'Marta', 'Robles', '1867-03');
+  ('5eed0000-0000-4000-8000-0000000000f2', '5eed0000-0000-4000-8000-0000000000a1', 'Marta', 'Robles', '1867-03'),
+  ('5eed0000-0000-4000-8000-0000000000f3', '5eed0000-0000-4000-8000-0000000000a1', 'Elena', 'Gil', '1845');
 
 insert into public.filiaciones (arbol_id, hijo_id, progenitor_id) values
   ('5eed0000-0000-4000-8000-0000000000a1', '5eed0000-0000-4000-8000-0000000000f2', '5eed0000-0000-4000-8000-0000000000f1');
+
+-- El par se guarda con la persona de id menor primero.
+insert into public.parejas (arbol_id, persona_a_id, persona_b_id, tipo, inicio) values
+  ('5eed0000-0000-4000-8000-0000000000a1', '5eed0000-0000-4000-8000-0000000000f1', '5eed0000-0000-4000-8000-0000000000f3', 'casados', '1866-05');

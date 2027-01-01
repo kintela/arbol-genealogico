@@ -1,7 +1,7 @@
 import { revalidatePath } from "next/cache";
 import { describe, expect, it, vi } from "vitest";
-import { anadirProgenitor, crearArbol, crearPersona, editarPersona, quitarProgenitor, renombrarArbol } from "@/features/arbol/composition";
-import { anadirProgenitorAction, crearArbolAction, crearPersonaAction, editarPersonaAction, quitarProgenitorAction, renombrarArbolAction } from "@/features/arbol/presentation/actions";
+import { anadirPareja, anadirProgenitor, cambiarPareja, quitarPareja, crearArbol, crearPersona, editarPersona, quitarProgenitor, renombrarArbol } from "@/features/arbol/composition";
+import { anadirParejaAction, anadirProgenitorAction, cambiarParejaAction, quitarParejaAction, crearArbolAction, crearPersonaAction, editarPersonaAction, quitarProgenitorAction, renombrarArbolAction } from "@/features/arbol/presentation/actions";
 import { leerArbolId } from "@/features/arbol/domain/arbol-id";
 import { trackBusinessMetric } from "@/shared/observability/track";
 import { idDe } from "../../../../utils/persona-id";
@@ -97,6 +97,23 @@ describe("editarPersonaAction con rechazo", () => {
     ]);
   });
 
+  it("cuenta cada fecha que no encaja con una pareja, sin el nombre de nadie (004: plan 3a)", async () => {
+    vi.mocked(editarPersona).mockResolvedValue({
+      ok: false,
+      motivo: "datos_no_validos",
+      errores: { nacimiento: "tras_inicio", defuncion: "antes_del_fin" },
+      nombrados: { nacimiento: { nombre: "Marta", apellidos: "Gil" } },
+    });
+
+    await editarPersonaAction(ARBOL, idDe("p1"), formulario({}));
+
+    expect(vi.mocked(trackBusinessMetric).mock.calls).toEqual([
+      ["arbol.rechazo", 1, { motivo: "nacimiento.tras_inicio" }],
+      ["arbol.rechazo", 1, { motivo: "defuncion.antes_del_fin" }],
+    ]);
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
   it("cuenta que la ficha no está disponible al guardar", async () => {
     vi.mocked(editarPersona).mockResolvedValue({ ok: false, motivo: "ficha_no_disponible" });
 
@@ -144,7 +161,7 @@ describe("anadirProgenitorAction", () => {
 });
 
 describe("anadirProgenitorAction con rechazo", () => {
-  it.each(["uno_mismo", "vinculo_repetido", "maximo_progenitores", "ciclo", "edad_minima"] as const)("cuenta el motivo %s y no revalida", async (motivo) => {
+  it.each(["uno_mismo", "vinculo_repetido", "maximo_progenitores", "ciclo", "edad_minima", "pareja_parentesco"] as const)("cuenta el motivo %s y no revalida", async (motivo) => {
     vi.mocked(anadirProgenitor).mockResolvedValue({ ok: false, motivo });
 
     expect(await anadirProgenitorAction(ARBOL, idDe("hijo"), formulario({ progenitorId: idDe("madre") }))).toEqual({ ok: false, motivo });
@@ -285,5 +302,200 @@ describe("renombrarArbolAction con rechazo", () => {
     expect(renombrarArbol).toHaveBeenCalledWith(null, "");
     expect(vi.mocked(trackBusinessMetric).mock.calls).toEqual(metricas);
     expect(revalidatePath).not.toHaveBeenCalled();
+  });
+});
+
+const PAREJA = { elegidaId: idDe("marta"), tipo: "casados", inicio: "1890", fin: "" };
+const anadirAMarta = (campos: Record<string, string> = PAREJA) => anadirParejaAction(ARBOL, idDe("juan"), formulario(campos));
+
+describe("anadirParejaAction", () => {
+  it("pasa la ficha, la persona elegida y lo escrito, y repinta (RF-5)", async () => {
+    vi.mocked(anadirPareja).mockResolvedValue({ ok: true });
+
+    expect(await anadirAMarta()).toEqual({ ok: true });
+
+    expect(anadirPareja).toHaveBeenCalledWith(ARBOL, {
+      personaId: idDe("juan"),
+      elegidaId: idDe("marta"),
+      entrada: { tipo: "casados", inicio: "1890", fin: "" },
+    });
+    expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
+    expect(trackBusinessMetric).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["sin elegir a nadie", { tipo: "casados" }, undefined],
+    ["con un id mal formado", { elegidaId: "marta" }, null],
+  ])("%s, se distingue (RF-8 y RF-36)", async (_caso, campos, elegidaId) => {
+    vi.mocked(anadirPareja).mockResolvedValue({ ok: false, motivo: "uno_mismo" });
+
+    await anadirAMarta(campos);
+
+    expect(vi.mocked(anadirPareja).mock.calls[0]![1].elegidaId).toBe(elegidaId);
+  });
+});
+
+const PASO = { paso: "anadir_pareja" };
+const regla = (motivo: string) => ["arbol.rechazo", 1, { motivo, operacion: "anadir_pareja" }];
+
+describe("anadirParejaAction con rechazo (plan 004, P10 y 3a)", () => {
+  it.each([
+    ["pareja_repetida", [regla("pareja_repetida")]],
+    ["ficha_no_disponible", [["arbol.ficha_no_disponible", 1, PASO]]],
+    ["persona_no_disponible", [["arbol.ficha_no_disponible", 1, PASO]]],
+    ["arbol_no_disponible", []],
+    ["sin_permiso", []],
+  ] as const)("%s: repinta, para enseñar lo que hay ahora (RF-34)", async (motivo, metricas) => {
+    vi.mocked(anadirPareja).mockResolvedValue({ ok: false, motivo });
+
+    expect(await anadirAMarta()).toEqual({ ok: false, motivo });
+
+    expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
+    expect(vi.mocked(trackBusinessMetric).mock.calls).toEqual(metricas);
+  });
+
+  it.each([
+    ["sin_sesion", []],
+    ["uno_mismo", [regla("uno_mismo")]],
+    ["parentesco", [regla("parentesco")]],
+    ["no_coincidieron", [regla("no_coincidieron")]],
+  ] as const)("%s: no repinta", async (motivo, metricas) => {
+    vi.mocked(anadirPareja).mockResolvedValue({ ok: false, motivo });
+
+    await anadirAMarta();
+
+    expect(revalidatePath).not.toHaveBeenCalled();
+    expect(vi.mocked(trackBusinessMetric).mock.calls).toEqual(metricas);
+  });
+
+  it("de los campos cuenta un motivo por cada uno, sin nombres, fechas, tipos ni ids", async () => {
+    vi.mocked(anadirPareja).mockResolvedValue({
+      ok: false,
+      motivo: "datos_no_validos",
+      errores: { persona: "sin_elegir", inicio: "antes_de_nacer" },
+      nombrados: { inicio: { nombre: "Marta", apellidos: "Gil" } },
+    });
+
+    await anadirAMarta();
+
+    expect(revalidatePath).not.toHaveBeenCalled();
+    expect(vi.mocked(trackBusinessMetric).mock.calls).toEqual([regla("persona.sin_elegir"), regla("inicio.antes_de_nacer")]);
+  });
+});
+
+const ID_DE_PAREJA = "00000000-0000-4000-8000-0000000000c1";
+const cambiarAMarta = (parejaId = ID_DE_PAREJA) =>
+  cambiarParejaAction(ARBOL, idDe("juan"), formulario({ parejaId, tipo: "separados", inicio: "1890", fin: "1900" }));
+
+describe("cambiarParejaAction", () => {
+  it("pasa la ficha, la pareja y lo escrito, y repinta (RF-20)", async () => {
+    vi.mocked(cambiarPareja).mockResolvedValue({ ok: true });
+
+    expect(await cambiarAMarta()).toEqual({ ok: true });
+
+    expect(cambiarPareja).toHaveBeenCalledWith(ARBOL, {
+      personaId: idDe("juan"),
+      parejaId: ID_DE_PAREJA,
+      entrada: { tipo: "separados", inicio: "1890", fin: "1900" },
+    });
+    expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
+    expect(trackBusinessMetric).not.toHaveBeenCalled();
+  });
+});
+
+const reglaAlCambiar = (motivo: string) => ["arbol.rechazo", 1, { motivo, operacion: "cambiar_pareja" }];
+
+describe("cambiarParejaAction con rechazo (plan 004, P10 y 3a)", () => {
+  it.each([
+    ["pareja_no_disponible", [reglaAlCambiar("pareja_no_disponible")]],
+    ["ficha_no_disponible", [["arbol.ficha_no_disponible", 1, { paso: "cambiar_pareja" }]]],
+    ["arbol_no_disponible", []],
+    ["sin_permiso", []],
+  ] as const)("%s: repinta, para enseñar lo que hay ahora (RF-34)", async (motivo, metricas) => {
+    vi.mocked(cambiarPareja).mockResolvedValue({ ok: false, motivo });
+
+    expect(await cambiarAMarta()).toEqual({ ok: false, motivo });
+
+    expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
+    expect(vi.mocked(trackBusinessMetric).mock.calls).toEqual(metricas);
+  });
+
+  it("sin sesión no repinta ni cuenta nada (RF-41)", async () => {
+    vi.mocked(cambiarPareja).mockResolvedValue({ ok: false, motivo: "sin_sesion" });
+
+    await cambiarAMarta();
+
+    expect(revalidatePath).not.toHaveBeenCalled();
+    expect(trackBusinessMetric).not.toHaveBeenCalled();
+  });
+
+  it("de los campos cuenta un motivo por cada uno, sin datos personales, y no repinta", async () => {
+    vi.mocked(cambiarPareja).mockResolvedValue({
+      ok: false,
+      motivo: "datos_no_validos",
+      errores: { tipo: "no_admitido", inicio: "tras_morir" },
+      nombrados: { inicio: { nombre: "Marta", apellidos: "Gil" } },
+    });
+
+    await cambiarAMarta();
+
+    expect(revalidatePath).not.toHaveBeenCalled();
+    expect(vi.mocked(trackBusinessMetric).mock.calls).toEqual([reglaAlCambiar("tipo.no_admitido"), reglaAlCambiar("inicio.tras_morir")]);
+  });
+
+  it("un id de pareja mal formado no es el de ninguna", async () => {
+    vi.mocked(cambiarPareja).mockResolvedValue({ ok: false, motivo: "pareja_no_disponible" });
+
+    await cambiarAMarta("otra");
+
+    expect(vi.mocked(cambiarPareja).mock.calls[0]![1].parejaId).toBeNull();
+  });
+});
+
+const quitarAMarta = (parejaId = ID_DE_PAREJA) =>
+  quitarParejaAction(ARBOL, idDe("juan"), formulario({ parejaId, otraId: idDe("marta") }));
+
+describe("quitarParejaAction", () => {
+  it("pasa la ficha, la pareja y la otra persona, y repinta (RF-21)", async () => {
+    vi.mocked(quitarPareja).mockResolvedValue({ ok: true });
+
+    expect(await quitarAMarta()).toEqual({ ok: true });
+
+    expect(quitarPareja).toHaveBeenCalledWith(ARBOL, { personaId: idDe("juan"), otraId: idDe("marta"), parejaId: ID_DE_PAREJA });
+    expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
+    expect(trackBusinessMetric).not.toHaveBeenCalled();
+  });
+});
+
+describe("quitarParejaAction con rechazo (plan 004, P10 y 3a)", () => {
+  it.each([
+    ["pareja_no_disponible", []],
+    ["ficha_no_disponible", [["arbol.ficha_no_disponible", 1, { paso: "quitar_pareja" }]]],
+    ["arbol_no_disponible", []],
+    ["sin_permiso", []],
+  ] as const)("%s: repinta, para enseñar lo que hay ahora (RF-34)", async (motivo, metricas) => {
+    vi.mocked(quitarPareja).mockResolvedValue({ ok: false, motivo });
+
+    expect(await quitarAMarta()).toEqual({ ok: false, motivo });
+
+    expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
+    expect(vi.mocked(trackBusinessMetric).mock.calls).toEqual(metricas);
+  });
+
+  it("sin sesión no repinta ni cuenta nada (RF-41)", async () => {
+    vi.mocked(quitarPareja).mockResolvedValue({ ok: false, motivo: "sin_sesion" });
+
+    await quitarAMarta();
+
+    expect(revalidatePath).not.toHaveBeenCalled();
+    expect(trackBusinessMetric).not.toHaveBeenCalled();
+  });
+
+  it("un id de pareja mal formado no es el de ninguna", async () => {
+    vi.mocked(quitarPareja).mockResolvedValue({ ok: false, motivo: "pareja_no_disponible" });
+
+    await quitarAMarta("otra");
+
+    expect(vi.mocked(quitarPareja).mock.calls[0]![1].parejaId).toBeNull();
   });
 });

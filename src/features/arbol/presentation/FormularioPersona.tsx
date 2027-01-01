@@ -22,7 +22,11 @@ const CAMPOS = [
 ] as const;
 
 type Props = { arbolId: ArbolId; persona?: Persona };
-type DatosRechazados = { errores: ErroresPersona; vinculo?: Parameters<typeof mensajeDeVinculoIncompatible>[0] };
+type DatosRechazados = {
+  errores: ErroresPersona;
+  vinculo?: Parameters<typeof mensajeDeVinculoIncompatible>[0];
+  nombrados?: Parameters<typeof mensajesDeErrores>[1];
+};
 
 /** Sin `persona` crea una ficha; con ella, la edita. */
 export function FormularioPersona({ arbolId, persona }: Props) {
@@ -66,8 +70,8 @@ function Formulario({ arbolId, persona }: Props) {
 
   const sustituto = sustitutoDelFormulario(rechazo, arbolId);
   if (sustituto) return sustituto;
-  const { errores, vinculo } = datosRechazados;
-  const mensajes = mensajesDeErrores(errores);
+  const { errores, vinculo, nombrados } = datosRechazados;
+  const mensajes = mensajesDeErrores(errores, nombrados);
   if (vinculo) mensajes.nacimiento = mensajeDeVinculoIncompatible(vinculo);
 
   return (

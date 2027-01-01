@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { Arbol, Filiacion } from "@/features/arbol/domain/arbol";
+import type { Filiacion } from "@/features/arbol/domain/arbol";
 import type { FechaParcial } from "@/features/arbol/domain/fecha-parcial";
 import { anadirProgenitor, primerVinculoIncompatible, quitarProgenitor, vinculoNombrado } from "@/features/arbol/domain/filiacion";
+import type { ArbolConParejas } from "@/features/arbol/domain/pareja";
 import type { Persona } from "@/features/arbol/domain/persona";
 import { idDe } from "../../../../utils/persona-id";
 import { arbolDe } from "../application/datos";
@@ -16,8 +17,8 @@ function vinculo(hijoId: string, progenitorId: string): Filiacion {
   return { hijoId: idDe(hijoId), progenitorId: idDe(progenitorId) };
 }
 
-function arbolCon(...filiaciones: Filiacion[]): Arbol {
-  return { personas: PERSONAS, filiaciones };
+function arbolCon(...filiaciones: Filiacion[]): ArbolConParejas {
+  return { personas: PERSONAS, filiaciones, parejas: [] };
 }
 
 describe("anadirProgenitor", () => {
@@ -117,9 +118,9 @@ describe("anadirProgenitor: rechazos", () => {
   });
 });
 
-function arbolConNacimientos(luis: string | null, ana: string | null): Arbol {
+function arbolConNacimientos(luis: string | null, ana: string | null): ArbolConParejas {
   const nacidoEn = (id: string, nacimiento: string | null): Persona => ({ ...persona(id), nacimiento: nacimiento as FechaParcial | null });
-  return { personas: [nacidoEn("luis", luis), nacidoEn("ana", ana)], filiaciones: [] };
+  return { personas: [nacidoEn("luis", luis), nacidoEn("ana", ana)], filiaciones: [], parejas: [] };
 }
 
 describe("anadirProgenitor: 12 años de diferencia", () => {
@@ -163,6 +164,7 @@ describe("anadirProgenitor: 12 años de diferencia", () => {
   it("informa del máximo de progenitores antes que de los 12 años", () => {
     const base = arbolConNacimientos("1900", "1867");
     const arbol = {
+      ...base,
       personas: [...base.personas, persona("eva"), persona("juan")],
       filiaciones: [vinculo("ana", "eva"), vinculo("ana", "juan")],
     };
