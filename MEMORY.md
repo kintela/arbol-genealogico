@@ -29,7 +29,7 @@ Cuentas con email y contraseña, un árbol propio por usuario y las fichas guard
 
 ## Modelo de datos actual
 
-- `public`: `arboles`, `miembros` (rol), `personas`, `filiaciones` y `parejas` (un registro por par, ordenado; `parejas` y sus reglas, cuatro migraciones de la spec 004 aún sin aplicar en producción), con RLS y permisos por columnas. Nadie puede borrar árboles, personas ni miembros.
+- `public`: `arboles`, `miembros` (rol), `personas`, `filiaciones` y `parejas` (un registro por par, ordenado; `parejas` y sus reglas, cuatro migraciones de la spec 004, aplicadas en producción), con RLS y permisos por columnas. Nadie puede borrar árboles, personas ni miembros.
 - `privado`: `cuentas` (completas y hora del último envío), `ajustes` (límite de árboles) y la vista `enlaces_vigentes`.
 
 ## Integraciones actuales
@@ -58,7 +58,7 @@ Cuentas con email y contraseña, un árbol propio por usuario y las fichas guard
 
 ## Trabajo en curso
 
-- Spec 004 (#23): implementada y validada por el usuario (2027-01-01); pendiente de `db:push` y publicación.
+- Spec 004 (#23): implementada y validada por el usuario (2027-01-01); migraciones aplicadas en producción; pendiente de publicar.
 - Spec 003 (#21): publicada. Probada en producción (2026-12-31). Ajustes de Auth y cupo de correos (30 por hora) revisados.
 
 ## Próximos pasos confirmados

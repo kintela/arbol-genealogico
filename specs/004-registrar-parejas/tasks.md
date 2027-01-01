@@ -146,8 +146,9 @@ Los agentes no las hacen.
 - [x] U0 — Prueba manual. Con `npm run dev:local`, la demostración de la spec («Criterios de finalización»), con teclado, y un repaso rápido en Safari y Firefox. Cuentas de `seed.sql`: `ana.prueba@example.com` (Propietaria), `eva.prueba@example.com` (Editora) y `luis.prueba@example.com` (Lector), contraseña `robles-1867`.
   - Hecho cuando: el usuario da la implementación por validada.
   - Hecha (2027-01-01): el usuario da la implementación por validada.
-- [ ] U1 — Base de datos. Con las migraciones en un commit, ejecuta `npm run db:push`, revisa que lista solo estas cuatro y confirma: `crear_parejas`, `validar_parejas`, `parejas_y_progenitores` y `parejas_y_fichas`.
+- [x] U1 — Base de datos. Con las migraciones en un commit, ejecuta `npm run db:push`, revisa que lista solo estas cuatro y confirma: `crear_parejas`, `validar_parejas`, `parejas_y_progenitores` y `parejas_y_fichas`.
   - Hecho cuando: están aplicadas y la versión publicada sigue abriendo un árbol y guardando una ficha. **Sin este paso, la versión nueva no podría guardar nada.**
+  - Hecha (2027-01-01): el usuario confirma las cuatro migraciones aplicadas en producción.
 
 **Después de publicar:**
 - [ ] U2 — En producción, con datos ficticios: añade una pareja, cámbiala, mírala desde la otra ficha y quítala.
