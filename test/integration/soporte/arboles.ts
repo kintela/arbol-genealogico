@@ -67,3 +67,22 @@ export function progenitorDe(arbolId: string, hijoId: string, progenitorId: stri
     progenitor: progenitorId,
   });
 }
+
+/** Las dos personas, como las guarda la tabla: la de id menor primero. */
+export function parOrdenado(una: string, otra: string): { persona_a_id: string; persona_b_id: string } {
+  const [a, b] = [una, otra].sort() as [string, string];
+  return { persona_a_id: a, persona_b_id: b };
+}
+
+export function parejaDe(arbolId: string, una: string, otra: string, tipo = "casados"): string {
+  const id = randomUUID();
+  const { persona_a_id, persona_b_id } = parOrdenado(una, otra);
+  ejecutarSql("insert into public.parejas (id, arbol_id, persona_a_id, persona_b_id, tipo) values (:'id', :'arbol', :'a', :'b', :'tipo');", {
+    id,
+    arbol: arbolId,
+    a: persona_a_id,
+    b: persona_b_id,
+    tipo,
+  });
+  return id;
+}

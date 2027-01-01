@@ -1,18 +1,20 @@
 import { puedeEditarFichas } from "../domain/acceso";
-import type { Arbol } from "../domain/arbol";
 import type { ArbolId } from "../domain/arbol-id";
 import { editarFicha, type ResultadoEdicion } from "../domain/edicion";
 import type { FechaParcial } from "../domain/fecha-parcial";
 import { vinculoNombrado } from "../domain/filiacion";
+import type { ArbolConParejas } from "../domain/pareja";
 import type { EntradaPersona } from "../domain/persona";
 import type { PersonaId } from "../domain/persona-id";
 import { aplicar, type Puertos } from "./aplicar";
+import { camposRechazados } from "./campos-rechazados";
 import type { Rechazos } from "./ports/arbol-repository";
 
 type Edicion = { readonly id: PersonaId | null; readonly entrada: EntradaPersona; readonly hoy: FechaParcial };
 
-function rechazoDeEdicion(rechazo: Rechazos["editar_persona"], arbol: Arbol): ResultadoEdicion {
-  if (rechazo.motivo !== "edad_minima") return { ok: false, ...rechazo };
+function rechazoDeEdicion(rechazo: Rechazos["editar_persona"], arbol: ArbolConParejas): ResultadoEdicion {
+  if (rechazo.motivo === "datos_no_validos") return camposRechazados(rechazo, arbol);
+  if (rechazo.motivo !== "edad_minima") return { ok: false, motivo: rechazo.motivo };
   return { ok: false, motivo: "datos_no_validos", errores: {}, vinculo: vinculoNombrado(arbol, rechazo.vinculo) };
 }
 

@@ -7,7 +7,14 @@ import { reportError } from "@/shared/observability/report";
 import { estaSaliendo } from "@/shared/utils/salida";
 import { ErrorFallback } from "./ErrorFallback";
 
-type Props = { feature: string; children: ReactNode; fallback?: ReactNode; onRetry?: () => void };
+type Props = {
+  feature: string;
+  children: ReactNode;
+  fallback?: ReactNode;
+  /** Sustituye al texto del respaldo por defecto, que conserva «Reintentar». */
+  mensaje?: string;
+  onRetry?: () => void;
+};
 type State = { error: Error | null; eventId?: string };
 
 /**
@@ -44,6 +51,7 @@ export class FeatureBoundary extends Component<Props, State> {
     const { error, eventId } = this.state;
     if (!error) return this.props.children;
     unstable_rethrow(error); // una redirección de Next no es un fallo: la atiende Next, más arriba
-    return this.props.fallback ?? <ErrorFallback error={error} eventId={eventId} onRetry={this.reset} />;
+    const { fallback, mensaje } = this.props;
+    return fallback ?? <ErrorFallback error={error} eventId={eventId} mensaje={mensaje} onRetry={this.reset} />;
   }
 }

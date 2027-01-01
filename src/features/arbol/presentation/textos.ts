@@ -28,9 +28,20 @@ export function formatearAnios({ nacimiento, defuncion }: Pick<Persona, "nacimie
 
 type Campo = keyof ErroresPersona;
 
-const USA_FORMATO = "Usa AAAA, AAAA-MM o AAAA-MM-DD.";
+type NombreGuardado = Pick<Persona, "nombre" | "apellidos">;
 
-const MENSAJES_DE_CAMPO: { readonly [C in Campo]-?: Record<NonNullable<ErroresPersona[C]>, string> } = {
+/** A qué pareja se refiere el motivo de cada fecha. */
+type Nombrados = { readonly nacimiento?: NombreGuardado; readonly defuncion?: NombreGuardado };
+
+/** Los motivos que nombran a una pareja son funciones de su nombre. */
+type Mensaje = string | ((pareja: string) => string);
+
+const NACIMIENTO_NO_ENCAJA = "La fecha de nacimiento no encaja: es posterior";
+const DEFUNCION_NO_ENCAJA = "La fecha de defunción no encaja: es anterior";
+
+export const USA_FORMATO = "Usa AAAA, AAAA-MM o AAAA-MM-DD.";
+
+const MENSAJES_DE_CAMPO: { readonly [C in Campo]-?: Record<NonNullable<ErroresPersona[C]>, Mensaje> } = {
   nombre: {
     obligatorio: "El nombre es obligatorio.",
     demasiado_largo: "El nombre no puede superar los 100 caracteres.",
@@ -39,19 +50,28 @@ const MENSAJES_DE_CAMPO: { readonly [C in Campo]-?: Record<NonNullable<ErroresPe
   nacimiento: {
     no_valida: `La fecha de nacimiento no es válida. ${USA_FORMATO}`,
     futura: "La fecha de nacimiento no puede ser posterior a hoy.",
+    tras_morir_pareja: (pareja) => `${NACIMIENTO_NO_ENCAJA} a la defunción de ${pareja}, su pareja.`,
+    tras_inicio: (pareja) => `${NACIMIENTO_NO_ENCAJA} al inicio de la relación con ${pareja}.`,
+    tras_fin: (pareja) => `${NACIMIENTO_NO_ENCAJA} al fin de la relación con ${pareja}.`,
   },
   defuncion: {
     no_valida: `La fecha de defunción no es válida. ${USA_FORMATO}`,
     futura: "La fecha de defunción no puede ser posterior a hoy.",
     anterior_al_nacimiento: "La fecha de defunción no puede ser anterior a la de nacimiento.",
+    antes_de_nacer_pareja: (pareja) => `${DEFUNCION_NO_ENCAJA} al nacimiento de ${pareja}, su pareja.`,
+    antes_del_inicio: (pareja) => `${DEFUNCION_NO_ENCAJA} al inicio de la relación con ${pareja}.`,
+    antes_del_fin: (pareja) => `${DEFUNCION_NO_ENCAJA} al fin de la relación con ${pareja}.`,
   },
 };
 
-export function mensajesDeErrores(errores: ErroresPersona): Partial<Record<Campo, string>> {
+export function mensajesDeErrores(errores: ErroresPersona, nombrados: Nombrados = {}): Partial<Record<Campo, string>> {
   return Object.fromEntries(
     Object.entries(errores).map(([campo, motivo]) => {
-      const mensajes: Record<string, string> = MENSAJES_DE_CAMPO[campo as Campo];
-      return [campo, mensajes[motivo]];
+      const mensajes: Record<string, Mensaje> = MENSAJES_DE_CAMPO[campo as Campo];
+      const mensaje = mensajes[motivo]!;
+      if (typeof mensaje === "string") return [campo, mensaje];
+      const nombrada = nombrados[campo as keyof Nombrados];
+      return [campo, mensaje(nombrada ? nombreCompleto(nombrada) : "la otra persona")];
     }),
   );
 }
@@ -60,7 +80,9 @@ export type MotivoConTexto = MotivoAlta | "limite_de_fichas" | "sin_permiso";
 
 export const ARBOL_NO_DISPONIBLE = "Este árbol no está disponible.";
 
-const MENSAJES_DE_RECHAZO: Record<Exclude<MotivoConTexto, "progenitor_no_disponible" | "edad_minima">, string> = {
+type ConNombres = "progenitor_no_disponible" | "edad_minima" | "pareja_parentesco";
+
+const MENSAJES_DE_RECHAZO: Record<Exclude<MotivoConTexto, ConNombres>, string> = {
   limite_de_fichas: `El árbol ya tiene ${MAX_PERSONAS} fichas, que es el límite. No se pueden crear más.`,
   ficha_no_disponible: "Esta ficha ya no está disponible.",
   sin_permiso: "Tu rol en este árbol solo permite consultar.",
@@ -74,15 +96,20 @@ function tieneQueSerMayor(progenitor: string, hijo: string): string {
   return `${progenitor} tiene que ser al menos ${EDAD_MINIMA_PROGENITOR} años mayor que ${hijo}.`;
 }
 
-type NombreGuardado = Pick<Persona, "nombre" | "apellidos">;
-
 /** El rechazo al editar, con los nombres guardados que devuelve el servidor (RF-35). */
 export function mensajeDeVinculoIncompatible({ progenitor, hijo }: { progenitor: NombreGuardado; hijo: NombreGuardado }): string {
   return `La fecha de nacimiento no encaja: ${tieneQueSerMayor(nombreCompleto(progenitor), nombreCompleto(hijo))}`;
 }
 
+/** El servidor dice quiénes son: puede que ninguna sea la de la ficha abierta (004/RF-14). */
+export function mensajeDeParejaEnLinea(pareja?: readonly NombreGuardado[]): string {
+  const quienes = pareja?.map(nombreCompleto).join(" y ") ?? "dos personas";
+  return `No se puede añadir: ${quienes} son pareja y quedarían como ascendiente y descendiente.`;
+}
+
 /** `progenitor` es el nombre de la persona elegida y `hijo`, el de la ficha: solo los usan los motivos que los nombran. */
 export function mensajeDeRechazo(motivo: MotivoConTexto, progenitor = "La persona elegida", hijo = "su hijo"): string {
+  if (motivo === "pareja_parentesco") return mensajeDeParejaEnLinea();
   if (motivo === "progenitor_no_disponible") return `${progenitor} ya no está disponible.`;
   if (motivo === "edad_minima") return `No se puede añadir: ${tieneQueSerMayor(progenitor, hijo)}`;
   return MENSAJES_DE_RECHAZO[motivo];

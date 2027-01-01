@@ -83,6 +83,16 @@ describe("FeatureBoundary", () => {
     expect(screen.getByText("Carrito no disponible")).toBeInTheDocument();
   });
 
+  it("con un mensaje propio lo muestra, y conserva «Reintentar»", async () => {
+    const { user } = renderWithProviders(<FeatureBoundary feature="cart" mensaje="No se ha podido cargar el carrito."><Cart /></FeatureBoundary>);
+
+    expect(screen.getByRole("alert")).toHaveTextContent("No se ha podido cargar el carrito.");
+    expect(screen.getByRole("alert")).not.toHaveTextContent("Algo ha fallado");
+    shouldFail = false;
+    await user.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(screen.getByText("Carrito con 2 productos")).toBeInTheDocument();
+  });
+
   it("deja contar qué pasó, ligado al error, si hay feedback", async () => {
     vi.mocked(canAskFeedback).mockReturnValue(true);
     const { user } = renderWithProviders(<FeatureBoundary feature="cart"><Cart /></FeatureBoundary>);

@@ -1,6 +1,8 @@
 import { BusinessError } from "@/shared/observability/errors";
 import type { Rol } from "../domain/acceso";
+import type { Arbol } from "../domain/arbol";
 import type { ArbolId } from "../domain/arbol-id";
+import type { ArbolConParejas } from "../domain/pareja";
 import type {
   ArbolAbierto, ArbolRepository, Escritura, Rechazos, SinPermiso, TipoDeEscritura,
 } from "./ports/arbol-repository";
@@ -45,21 +47,31 @@ export async function guardarYComprobar<R, Z extends Motivado>(decidir: () => Pr
 
 const denegado = (motivo: Denegado["motivo"]): Denegado => ({ ok: false, motivo });
 
+type Abierto<A extends Arbol> = { readonly ok: true; readonly abierto: ArbolAbierto<A> } | Denegado;
+
 /** Sesión y árbol, en ese orden. Un id mal formado (`null`) es un árbol que no está disponible (RF-42). */
-export async function abrirArbol(
+async function abrirCon<A extends Arbol>(
   repo: ArbolRepository,
   arbolId: ArbolId | null,
-): Promise<{ readonly ok: true; readonly abierto: ArbolAbierto } | Denegado> {
+  leer: (id: ArbolId) => Promise<ArbolAbierto<A> | "sin_sesion" | "arbol_no_disponible">,
+): Promise<Abierto<A>> {
   if (!arbolId) return denegado((await repo.haySesion()) ? "arbol_no_disponible" : "sin_sesion");
-  const apertura = await repo.abrir(arbolId);
+  const apertura = await leer(arbolId);
   return typeof apertura === "string" ? denegado(apertura) : { ok: true, abierto: apertura };
 }
+
+export const abrirArbol = (repo: ArbolRepository, arbolId: ArbolId | null) =>
+  abrirCon<Arbol>(repo, arbolId, (id) => repo.abrir(id));
+
+/** La lectura de quien comprueba o enseña parejas (plan 004, P7). */
+export const abrirArbolConParejas = (repo: ArbolRepository, arbolId: ArbolId | null) =>
+  abrirCon<ArbolConParejas>(repo, arbolId, (id) => repo.abrirConParejas(id));
 
 type Operacion<T extends TipoDeEscritura, R> = {
   readonly arbolId: ArbolId | null;
   readonly puede: (rol: Rol | null) => boolean;
-  readonly decidir: (abierto: ArbolAbierto) => { readonly resultado: R; readonly escritura?: Escritura<T> };
-  readonly rechazado: (rechazo: Rechazos[T], abierto: ArbolAbierto) => R;
+  readonly decidir: (abierto: ArbolAbierto<ArbolConParejas>) => { readonly resultado: R; readonly escritura?: Escritura<T> };
+  readonly rechazado: (rechazo: Rechazos[T], abierto: ArbolAbierto<ArbolConParejas>) => R;
 };
 
 function esSinPermiso(rechazo: Motivado): rechazo is SinPermiso {
@@ -70,7 +82,7 @@ function esSinPermiso(rechazo: Motivado): rechazo is SinPermiso {
 export function aplicar<T extends TipoDeEscritura, R>({ repo, avisar }: Puertos, operacion: Operacion<T, R>) {
   const { arbolId, puede, decidir, rechazado } = operacion;
   const paso = async (): Promise<Paso<R | Denegado, Rechazos[T] | SinPermiso>> => {
-    const apertura = await abrirArbol(repo, arbolId);
+    const apertura = await abrirArbolConParejas(repo, arbolId);
     if (!apertura.ok) return { resultado: apertura };
     const { abierto } = apertura;
     if (!puede(abierto.rol)) return { resultado: denegado("sin_permiso") };

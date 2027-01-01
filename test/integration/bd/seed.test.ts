@@ -21,9 +21,10 @@ describe("seed.sql", () => {
     const cliente = await entrar(email);
 
     expect((await cliente.rpc("mi_cuenta_completa")).data).toBe(true);
-    const { data } = await cliente.from("arboles").select("nombre, miembros(rol), personas(nombre), filiaciones(hijo_id)");
+    const { data } = await cliente.from("arboles").select("nombre, miembros(rol), personas(nombre), filiaciones(hijo_id), parejas(tipo, inicio)");
     expect(data).toMatchObject([{ nombre: "Familia Robles", miembros: [{ rol }] }]);
-    expect(data![0]!.personas).toHaveLength(2);
+    expect(data![0]!.personas).toHaveLength(3);
     expect(data![0]!.filiaciones).toHaveLength(1);
+    expect(data![0]!.parejas).toEqual([{ tipo: "casados", inicio: "1866-05" }]);
   });
 });

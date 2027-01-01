@@ -17,6 +17,10 @@ export function repositorioDe(sesion: () => boolean, almacenes: () => readonly A
       if (!sesion()) return "sin_sesion";
       return (await de(arbolId)?.abrir(arbolId)) ?? "arbol_no_disponible";
     },
+    async abrirConParejas(arbolId) {
+      if (!sesion()) return "sin_sesion";
+      return (await de(arbolId)?.abrirConParejas(arbolId)) ?? "arbol_no_disponible";
+    },
     async guardar(arbolId, escritura) {
       const almacen = almacenes().find((candidato) => candidato.id === arbolId)!;
       return createInMemoryArbolRepository(almacen).guardar(arbolId, escritura);

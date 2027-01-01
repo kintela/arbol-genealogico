@@ -1,6 +1,7 @@
 import { contarCaracteres } from "@/shared/utils/texto";
-import { esFechaParcial, esSeguroAnterior, type FechaParcial } from "./fecha-parcial";
+import { esSeguroAnterior, leerFecha, type ErrorFecha, type FechaParcial } from "./fecha-parcial";
 import type { PersonaId } from "./persona-id";
+import { sinVacios } from "./sin-vacios";
 
 /**
  * lo que llega del formulario, todo string sin validar.
@@ -25,6 +26,10 @@ export type Persona = {
   readonly defuncion: FechaParcial | null;
 };
 
+export function soloNombre({ nombre, apellidos }: Persona) {
+  return { nombre, apellidos };
+}
+
 /**
  * una Persona sin id (Omit). Es lo que devuelve la validación: el id lo genera composition.ts.
  */
@@ -33,11 +38,14 @@ type DatosPersona = Omit<Persona, "id">;
 export type ErroresPersona = {
   readonly nombre?: "obligatorio" | "demasiado_largo";
   readonly apellidos?: "demasiado_largo";
-  readonly nacimiento?: ErrorFecha;
-  readonly defuncion?: ErrorFecha | "anterior_al_nacimiento";
+  readonly nacimiento?: ErrorFecha | "tras_morir_pareja" | "tras_inicio" | "tras_fin";
+  readonly defuncion?:
+    | ErrorFecha
+    | "anterior_al_nacimiento"
+    | "antes_de_nacer_pareja"
+    | "antes_del_inicio"
+    | "antes_del_fin";
 };
-
-type ErrorFecha = "no_valida" | "futura";
 
 export type ResultadoValidacion =
   | { readonly ok: true; readonly datos: DatosPersona }
@@ -50,12 +58,6 @@ function errorDeNombre(nombre: string): ErroresPersona["nombre"] {
 
 function errorDeApellidos(apellidos: string): ErroresPersona["apellidos"] {
   return contarCaracteres(apellidos) > MAX_CARACTERES ? "demasiado_largo" : undefined;
-}
-
-function leerFecha(texto: string, hoy: FechaParcial): { fecha: FechaParcial | null; error?: ErrorFecha } {
-  if (!texto) return { fecha: null };
-  if (!esFechaParcial(texto)) return { fecha: null, error: "no_valida" };
-  return esSeguroAnterior(hoy, texto) ? { fecha: texto, error: "futura" } : { fecha: texto };
 }
 
 export function nacimientoValido(entrada: EntradaPersona, hoy: FechaParcial): FechaParcial | null {
@@ -71,16 +73,12 @@ function errorDeDefuncion(
   return esAnterior ? "anterior_al_nacimiento" : undefined;
 }
 
-function sinVacios(errores: { readonly [campo in keyof ErroresPersona]: ErroresPersona[campo] | undefined }): ErroresPersona {
-  return Object.fromEntries(Object.entries(errores).filter(([, motivo]) => motivo));
-}
-
 export function validarPersona(entrada: EntradaPersona, hoy: FechaParcial): ResultadoValidacion {
   const nombre = entrada.nombre.trim();
   const apellidos = entrada.apellidos.trim();
   const nacimiento = leerFecha(entrada.nacimiento.trim(), hoy);
   const defuncion = leerFecha(entrada.defuncion.trim(), hoy);
-  const errores = sinVacios({
+  const errores: ErroresPersona = sinVacios({
     nombre: errorDeNombre(nombre),
     apellidos: errorDeApellidos(apellidos),
     nacimiento: nacimiento.error,

@@ -1,15 +1,21 @@
 import Link from "next/link";
+import { Suspense, type ReactNode } from "react";
 import type { ArbolId } from "../domain/arbol-id";
 import type { Ficha as DatosDeFicha } from "../domain/ficha";
 import type { Persona } from "../domain/persona";
 import { AnadirProgenitor } from "./AnadirProgenitor";
+import { LimiteArbol } from "./LimiteArbol";
 import { QuitarProgenitor } from "./QuitarProgenitor";
 import { rutaDeArbol, rutaDeFicha } from "./rutas";
 import { formatearFecha, nombreCompleto, nombreConAnios } from "./textos";
+import { ID_TITULO_PAREJAS, PAREJAS_NO_CARGADAS } from "./textos-parejas";
 
 const ENLACE = "underline underline-offset-4";
 
 type Props = { arbolId: ArbolId; ficha: DatosDeFicha; puedeEditar: boolean };
+
+/** `parejas` se lee aparte: tiene su propia carga y su propio error, y el resto de la ficha no depende de ella. */
+type PropsDeFicha = Props & { parejas: ReactNode };
 
 function Datos({ persona }: { persona: Persona }) {
   const { nombre, apellidos, nacimiento, defuncion } = persona;
@@ -56,7 +62,7 @@ function Alta({ arbolId, ficha }: Omit<Props, "puedeEditar">) {
   return <AnadirProgenitor arbolId={arbolId} hijo={ficha.persona} candidatos={ficha.candidatos} />;
 }
 
-export function Ficha({ arbolId, ficha, puedeEditar }: Props) {
+export function Ficha({ arbolId, ficha, puedeEditar, parejas }: PropsDeFicha) {
   const { persona } = ficha;
   return (
     <section className="flex flex-col items-start gap-4">
@@ -70,6 +76,10 @@ export function Ficha({ arbolId, ficha, puedeEditar }: Props) {
       <h2 className="text-xl font-semibold">Progenitores</h2>
       <Progenitores arbolId={arbolId} ficha={ficha} puedeEditar={puedeEditar} />
       {puedeEditar && ficha.puedeAnadirProgenitor && <Alta arbolId={arbolId} ficha={ficha} />}
+      <h2 id={ID_TITULO_PAREJAS} tabIndex={-1} className="text-xl font-semibold">Parejas</h2>
+      <LimiteArbol mensaje={PAREJAS_NO_CARGADAS}>
+        <Suspense fallback={<p role="status">Cargando las parejas…</p>}>{parejas}</Suspense>
+      </LimiteArbol>
       <Link href={rutaDeArbol(arbolId)} className={ENLACE}>
         Volver a la lista
       </Link>
