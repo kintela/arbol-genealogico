@@ -8,9 +8,11 @@ Cuentas con email y contraseña, un árbol propio por usuario y las fichas guard
 
 ## Estado funcional actual
 
+- Carga única del Excel familiar (spec 005, HU-13): script `npm run excel` (`informe`, `aprobar`, `cargar`, `comparar`), fuera de la aplicación. Los datos reales, las decisiones y el informe viven en una carpeta privada del usuario, nunca en el repositorio. Probada en local (2027-01-02); la carga en producción la hace el usuario y está pendiente.
+- El aviso «usa solo datos ficticios» se mantiene; el árbol «LosMartinez» es una excepción del usuario, a revisar antes de invitar (HU-11) o traspasar (HU-23).
 - Cuentas (spec 002): registro pidiendo solo el email, contraseña elegida al abrir el enlace, inicio y cierre de sesión.
 - Recuperación de contraseña (spec 003): enlace de 1 hora en `/recuperar-contrasena`; al guardar se cierran las sesiones de los demás dispositivos.
-- Parejas (spec 004, aún sin publicar): desde la ficha se ven, añaden, cambian y quitan (con confirmación); tipo casados, separados, pareja de hecho o pareja, y fechas opcionales de inicio y fin. Se rechaza lo imposible por fechas o parentesco en línea, también al editar fichas o añadir progenitores.
+- Parejas (spec 004, publicada el 2027-01-01): desde la ficha se ven, añaden, cambian y quitan (con confirmación); tipo casados, separados, pareja de hecho o pareja, y fechas opcionales de inicio y fin. Se rechaza lo imposible por fechas o parentesco en línea, también al editar fichas o añadir progenitores.
 - Árboles (spec 002): «Mis árboles», 1 árbol propio por cuenta, cambiar su nombre; roles Propietario, Editor y Lector (aún sin invitaciones, HU-11).
 - Personas y progenitores (specs 001 y 002): fichas con fechas parciales; hasta 2 progenitores, sin ciclos y al menos 12 años mayores que el hijo; máximo 500 fichas por árbol. Sin borrado de fichas, árbol ni cuenta.
 
@@ -58,7 +60,8 @@ Cuentas con email y contraseña, un árbol propio por usuario y las fichas guard
 
 ## Trabajo en curso
 
-- Spec 004 (#23): implementada y validada por el usuario (2027-01-01); migraciones aplicadas en producción; pendiente de publicar.
+- Spec 005 (#24): implementada y validada en local (2027-01-02). Falta la carga en producción (U4).
+- Spec 004 (#23): implementada y validada por el usuario (2027-01-01); publicada en producción (2027-01-01). Falta la prueba en producción (U2) y la consulta de totales a las 4 semanas (U3).
 - Spec 003 (#21): publicada. Probada en producción (2026-12-31). Ajustes de Auth y cupo de correos (30 por hora) revisados.
 
 ## Próximos pasos confirmados

@@ -2,6 +2,7 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": [
     "src/lib/supabase/*.ts",
+    "scripts/importar-excel/principal.ts",
     "vitest.integration.config.mts",
     "test/integration/**/*.test.ts"
   ],
