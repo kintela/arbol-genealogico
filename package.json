@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint --max-warnings=0",
     "typecheck": "tsc --noEmit",
+    "excel": "node scripts/importar-excel.mjs",
     "release:health": "node scripts/salud-release.ts kintelas-business/arbol-genealogico",
     "db:start": "supabase start",
     "db:stop": "supabase stop",
