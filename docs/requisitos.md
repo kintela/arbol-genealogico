@@ -51,7 +51,7 @@ Aplicación web **de uso general**: cualquier familia puede crear su propio árb
 | D7 | ¿Se permite autoregistro sin invitación? | Seguridad | Sí, abierto a cualquiera: crea su propio árbol o acepta una invitación. |
 | D8 | ¿Hay límite de árboles por cuenta? | Almacenamiento, coste Supabase | 1 árbol propio por cuenta, de momento. Los árboles compartidos no cuentan. El modelo admite varios; el límite es una regla configurable. |
 | D9 | ¿Cómo se protegen los datos de personas vivas (RGPD)? | Legal, privacidad | Árboles privados por defecto; aviso de uso responsable y borrado de árbol y cuenta. |
-| D10 | ¿Qué árbol ve el profesor en su Docker? El repositorio es público y el árbol real contiene datos de personas vivas. | Privacidad, entrega | Un árbol ficticio en el repositorio; el real se carga solo en producción. |
+| D10 | ¿Qué árbol ve el profesor en su Docker? El repositorio es público y el árbol real contiene datos de personas vivas. | Privacidad, entrega | Un árbol ficticio en el repositorio; el real se carga en producción y, para probar antes, en la base local del responsable. Nunca entra en el repositorio. |
 
 ### Abiertas
 
@@ -149,12 +149,16 @@ Prioridad MoSCoW: M = Must, S = Should, C = Could, W = Won't (por ahora). Los id
 
 **HU-12 (S).** Como Propietario, quiero cambiar o revocar el rol de un miembro, para controlar el acceso.
 
+**HU-23 (S).** Como Propietario, quiero traspasar la propiedad de mi árbol a otro usuario, para que su familia lo gestione.
+- DADO un árbol mío, CUANDO traspaso la propiedad a otro usuario y este la acepta, ENTONCES pasa a ser su Propietario.
+- DADO un destinatario que ya tiene un árbol propio, CUANDO intento el traspaso, ENTONCES se rechaza (D8).
+
 ### Carga inicial
 
 **HU-13 (M).** Como desarrollador, quiero cargar una sola vez el Excel Martínez como árbol semilla con un script y revisión manual, para tener datos reales.
 - DADO el Excel, CUANDO ejecuto el script, ENTONCES genera un informe de dudas (padres y parejas inferidos por geometría) antes de cargar nada.
-- DADO el informe revisado, CUANDO confirmo, ENTONCES se carga un árbol «Familia Martínez» con las 383 fichas, como cualquier otro árbol.
-- DADO el repositorio público, CUANDO se revisa su contenido, ENTONCES no contiene el Excel ni datos reales de la familia: el árbol real se carga solo en producción (D10).
+- DADO el informe revisado, CUANDO confirmo, ENTONCES las fichas del Excel aprobadas en el informe se cargan en el árbol «LosMartinez», ya creado y vacío, como cualquier otro árbol.
+- DADO el repositorio público, CUANDO se revisa su contenido, ENTONCES no contiene el Excel, el informe ni datos reales de la familia: el árbol real vive solo en producción y en la base local del responsable (D10).
 
 ### Entrega
 
@@ -219,3 +223,4 @@ Todo cambio funcional relevante (§4.1 de `docs/constitution.md`) parte de una H
 - 2026-12-29: HU-01 pide solo el email al registrarse y la contraseña se elige al abrir el enlace del correo; HU-17 permite al Propietario cambiar el nombre del árbol; se añaden HU-20 (borrar la cuenta), HU-21 (recuperar la contraseña) y HU-22 (borrar fichas) (issue #18).
 - 2026-12-31: HU-21 se detalla en la spec 003; se admite elegir como nueva la contraseña que ya se tenía, y en ese caso la anterior sigue sirviendo porque es la misma (issue #21).
 - 2026-12-31: D4 y HU-06 cambian el «estado» de la pareja por un tipo y fechas de inicio y de fin; HU-04, HU-05 y HU-06 recogen las reglas de parejas de la spec 004 (issue #23).
+- 2027-01-01: HU-13 carga las fichas aprobadas en el árbol «LosMartinez», ya creado y vacío; D10 admite los datos reales en la base local del responsable para probar; se añade HU-23 (traspasar la propiedad de un árbol) (issue #24).
