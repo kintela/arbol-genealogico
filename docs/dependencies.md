@@ -64,9 +64,9 @@ Cómo leer los rangos: `^1.2.3` acepta versiones nuevas sin salto de versión ma
 | `@vitejs/plugin-react` | `^6.4.0` | Permite a Vitest entender JSX y componentes de React. | Solo compila los tests. | `vitest.config.mts`. |
 | `@vitest/coverage-v8` | `^5.1.2` | Mide qué parte del código cubren los tests. | Solo sirve al probar. | `npm run test:coverage`. Sin imports: lo carga Vitest. Misma versión que `vitest`. |
 | `@vitest/ui` | `^5.1.2` | Interfaz web para ver y relanzar tests. | Solo sirve al probar. | `npm run test:ui`. Sin imports: lo carga Vitest. Misma versión que `vitest`. |
-| `jsdom` | `^29.1.1` | Simula un navegador dentro de Node. | Solo sirve al probar: los usuarios tienen un navegador de verdad. | Entorno del proyecto `ui` en `vitest.config.mts`. |
+| `jsdom` | `^29.1.1` | Simula un navegador dentro de Node. | Solo sirve al probar: los usuarios tienen un navegador de verdad. | Entorno del proyecto `ui` en `vitest.config.mts`. Además, su lector de XML (`DOMParser`) lo usa el script de importación del Excel (`scripts/importar-excel/hoja.ts`) y `test/unit/scripts/importar-excel/informe.node.test.ts`; no trae tipos: se declaran en `scripts/importar-excel/jsdom.d.ts`. |
 | `msw` | `^3.0.13` | Simula respuestas de red para no llamar a servicios reales. | Solo sirve al probar. | `test/msw/server.ts`. Una petición sin simular hace fallar el test. |
-| `vite` | `^8.4.6` | Compilador sobre el que funciona Vitest. | Solo compila los tests: la app la compila Next. | Sin imports propios: lo exige Vitest. |
+| `vite` | `^8.4.6` | Compilador sobre el que funciona Vitest. | Solo compila los tests: la app la compila Next. | Lo exige Vitest. Además, `scripts/importar-excel.mjs` arranca el script de importación con `runnerImport`, que resuelve los imports sin extensión y `@/` (`npm run excel`). |
 | `vitest` | `^5.1.2` | Ejecuta los tests unitarios y de componentes. | Los tests no se despliegan. | `npm test`. `vitest.config.mts` define dos proyectos: `ui` (`*.test.tsx`) y `node` (`*.node.test.ts`). |
 
 ### Tests de navegador (E2E)
